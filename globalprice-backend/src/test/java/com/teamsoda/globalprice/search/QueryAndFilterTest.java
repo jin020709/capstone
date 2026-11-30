@@ -65,6 +65,22 @@ class QueryAndFilterTest {
         assertThat(filter.accept(o("Clear Case for iPhone 17", "NEW"), "iphone 17 case")).isTrue();
     }
 
+    /**
+     * AliExpress 케이스 상품명은 비슷한 말을 몰아 씀 ("Case … Protective Cover"). 검색어에 있는 case 만 빼 주면
+     * cover 에 걸려 20개 중 1개만 남았음 → 액세서리를 찾는 검색이면 액세서리 키워드로는 거르지 않는다
+     */
+    @Test
+    void accessorySearch_keepsTitlesWithOtherAccessoryWords() {
+        assertThat(filter.accept(o("TPU Case For Xiaomi Poco X8 Pro Max 5G Protective Cover Shockproof", "NEW"),
+                "poco x8 pro case")).isTrue();
+        assertThat(filter.accept(o("Cute Plush Phone Case For iPhone 17 16 15 Soft Back Cover", "NEW"),
+                "iphone 15 case")).isTrue();
+        // 중고 · 리퍼는 액세서리 검색이어도 그대로 거름
+        assertThat(filter.accept(o("Refurbished Case For iPhone 15 Cover", "NEW"), "iphone 15 case")).isFalse();
+        // 본품 검색에서는 그대로 거름
+        assertThat(filter.accept(o("TPU Case For Xiaomi Poco X8 Pro Protective Cover", "NEW"), "poco x8 pro")).isFalse();
+    }
+
     /** 11/26: 한글로 "핸드폰 케이스" · "아이폰 17 케이스" 를 검색하면 케이스가 안 나옴 (번역 안 된 한글이 쇼핑몰로 가고, 영어 case 는 걸러짐) */
     @Test
     void koreanAccessoryQuery_isTranslatedSoCasesPassTheFilter() {
@@ -74,7 +90,8 @@ class QueryAndFilterTest {
         assertThat(q).isEqualTo("iphone 17 case");
         // 걸러내기는 번역된 검색어로 판단하므로 영어 상품명의 case 가 통과
         assertThat(filter.accept(o("Clear Case for iPhone 17", "NEW"), q)).isTrue();
-        assertThat(filter.accept(o("Clear Case for iPhone 17", "NEW"), "아이폰 17 케이스")).isFalse();   // 번역 전 (예전 동작)
+        // 번역 전 한글 검색어도 '케이스'로 액세서리 검색인 걸 알 수 있어 통과 (11/30 전에는 '케이스' 한 단어만 빼 줘서 영어 case 가 걸렸음)
+        assertThat(filter.accept(o("Clear Case for iPhone 17", "NEW"), "아이폰 17 케이스")).isTrue();
         // 본품 검색은 그대로 케이스를 거름
         assertThat(filter.accept(o("Clear Case for iPhone 17", "NEW"), normalizer.normalize("아이폰 17").sourceQuery()))
                 .isFalse();

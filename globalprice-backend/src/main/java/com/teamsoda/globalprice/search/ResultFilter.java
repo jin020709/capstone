@@ -47,7 +47,9 @@ public class ResultFilter {
     }
 
     /**
-     * @param query 사용자가 액세서리 자체를 찾는 경우(예: "iphone case")는 그 키워드로 거르지 않는다
+     * @param query 사용자가 액세서리 자체를 찾는 경우(예: "iphone case", "for poco x8 pro")는 액세서리 키워드로 거르지 않는다.
+     *              검색어에 있는 단어만 빼 주면 "Case … Protective Cover" 처럼 비슷한 말을 몰아 쓴 상품명이 다 빠짐
+     *              (AliExpress 케이스 20개 중 1개만 통과하던 문제, 2026-11-30)
      */
     public boolean accept(MallOffer o, String query) {
         if (o.condition() != null && !"NEW".equals(o.condition().toUpperCase(Locale.ROOT))) return false;
@@ -57,11 +59,11 @@ public class ResultFilter {
             if (p.matcher(title).find()) return false;
         }
         if (BOX_ONLY.matcher(title).find() && !q.contains("box") && !q.contains("박스")) return false;
-        boolean wantsAccessory = false;
-        for (Pattern p : accessory) {
-            boolean inQuery = p.matcher(q).find();
-            wantsAccessory |= inQuery;
-            if (p.matcher(title).find() && !inQuery) return false;
+        boolean wantsAccessory = wantsAccessory(q);
+        if (!wantsAccessory) {
+            for (Pattern p : accessory) {
+                if (p.matcher(title).find()) return false;
+            }
         }
         // 시계를 찾는데 밴드 · 루프만 파는 리스팅 ("Apple Watch Ultra 1/2/3 Band Black Titanium")
         if (WATCH.matcher(q).find() && !watchBand.matcher(q).find() && watchBand.matcher(title).find()) return false;
