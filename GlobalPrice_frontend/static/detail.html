@@ -12,57 +12,68 @@
 <body data-page="detail">
 <div id="site-header"></div>
 
-<main class="page container" style="gap:16px">
+<main class="page container page-tight">
   <nav class="breadcrumb" aria-label="현재 위치" id="breadcrumb"><a href="index.html">홈</a></nav>
 
   <div id="detailRoot"><div class="state" role="status">상품 정보를 불러오는 중…</div></div>
 </main>
 
 <template id="detailTpl">
+  <!-- 다나와 상세 머리: 상품명과 사양 한 덩어리가 맨 위 전체 폭 -->
+  <div class="detail-head">
+    <div class="summary-badges" data-bind="badges"></div>
+    <h1 data-bind="name"></h1>
+    <div class="summary-spec" data-bind="spec"></div>
+    <p class="product-desc" data-bind="desc"></p>
+  </div>
   <div class="detail-layout">
     <div class="detail-main">
-      <section class="card product-summary">
-        <div class="thumb">[상품 이미지]</div>
+      <!-- 사진 | 최저가 상자 (다나와 '최저가 999,000원 [최저가 구매하기]' + KREAM 할인율 · 큰 가격 · 빨간 구매 버튼) -->
+      <section class="product-summary">
+        <div class="thumb"></div>
         <div class="meta">
-          <div data-bind="badges" style="display:flex;gap:6px;flex-wrap:wrap"></div>
-          <h1 data-bind="name"></h1>
-          <div class="muted" style="font-size:13px;line-height:1.7" data-bind="spec"></div>
-          <p class="product-desc" data-bind="desc"></p>
-          <div class="small muted" style="margin-top:4px" data-bind="bestLabel">최저 예상 구매비용</div>
-          <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap">
+          <div class="summary-label"><span data-bind="bestLabel">최저 예상 구매비용</span> <s data-bind="bestNormal"></s></div>
+          <div class="summary-price">
+            <span class="pct" data-bind="pct"></span>
             <span class="big" data-bind="best"></span>
-            <span class="price-strike" data-bind="bestNormal"></span>
-            <span class="small" style="font-weight:700;color:var(--discount)" data-bind="bestStore"></span>
           </div>
-          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:4px">
-            <a class="btn btn-primary" data-bind="buyLink" href="#" target="_blank" rel="noopener">최저가 구매하러 가기</a>
-            <button type="button" class="btn btn-line" id="wishBtn" aria-pressed="false">관심 상품</button>
+          <div class="summary-store" data-bind="bestStore"></div>
+          <div class="summary-actions">
+            <a class="btn btn-buy" data-bind="buyLink" href="#" target="_blank" rel="noopener">최저가 구매하기</a>
+            <button type="button" class="btn btn-line btn-icon" id="wishBtn" aria-pressed="false">관심 상품</button>
+            <a class="btn btn-line btn-icon" href="#alertBox" id="alertJump">
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 16V11a6 6 0 0112 0v5l2 2H4z M10 20a2 2 0 004 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+              가격 알림
+            </a>
           </div>
+          <!-- 최저가가 무엇으로 이뤄졌는지 (KREAM 상세의 배송 · 혜택 줄처럼 상자 안 한 줄씩) -->
+          <div class="cost-mix" id="costMix" aria-label="최저 예상 구매비용 구성"></div>
         </div>
       </section>
 
 
       <section class="card">
         <div class="section-head">
-          <h2 style="font-size:19px">쇼핑몰별 최저가 <span style="color:var(--primary)" data-bind="count"></span></h2>
+          <h2>쇼핑몰별 최저가 <span class="count-mono" data-bind="count"></span></h2>
           <button type="button" class="toggle" id="couponToggle" role="switch" aria-checked="true">쿠폰 · 행사 적용가<span class="track" aria-hidden="true"></span></button>
         </div>
         <div class="chip-row hidden" id="colorChips" role="group" aria-label="색상으로 판매처 거르기"></div>
         <div class="table-wrap">
           <table class="offer-table">
             <caption class="sr-only">판매처별 예상 구매비용, 배송비, 혜택 (세부를 누르면 판매가 · 관부가세 · 수수료)</caption>
+            <colgroup><col><col class="c-total"><col class="c-ship"><col class="c-perk"><col class="c-buy"></colgroup>
             <thead><tr><th scope="col">판매처</th><th scope="col">예상 구매비용</th><th scope="col">배송비</th><th scope="col">혜택</th><th scope="col"><span class="sr-only">세부 · 이동</span></th></tr></thead>
             <tbody id="offerRows"></tbody>
           </table>
         </div>
         <p class="status-note hidden" id="offerStatusNote" role="status"></p>
-        <p class="notice" style="margin:12px 0 0">* <span class="mock-only">예시 데이터. </span>관부가세는 면세 기준(물품가격 기준 미국 $200, 그 외 $150)과 품목별 기본 세율로 계산한 추정치예요. 세액 합계가 1만원 미만이면 걷지 않아요. 국내 직구관(원화 결제)은 해외결제 수수료가 없어요. 판매처 순위는 광고와 무관해요.</p>
+        <p class="notice notice-under">* <span class="mock-only">예시 데이터. </span>관부가세는 면세 기준(물품가격 기준 미국 $200, 그 외 $150)과 품목별 기본 세율로 계산한 추정치예요. 세액 합계가 1만원 미만이면 걷지 않아요. 국내 직구관(원화 결제)은 해외결제 수수료가 없어요. 판매처 순위는 광고와 무관해요.</p>
       </section>
 
       <section class="card hidden" id="configBox">
-        <div class="section-head" style="margin-bottom:10px">
-          <h2 style="font-size:19px">다른 구성</h2>
-          <span class="small muted">같은 모델의 다른 용량 · 구성 (최저 예상 구매비용)</span>
+        <div class="section-head">
+          <h2>다른 구성</h2>
+          <span class="section-note">같은 모델의 다른 용량 · 구성 (최저 예상 구매비용)</span>
         </div>
         <div class="config-grid" id="configGrid"></div>
       </section>
@@ -70,10 +81,11 @@
       <div class="ad-slot" data-ad-slot="detail-inline">구글 애드센스 / 자체 맞춤형 광고 영역</div>
     </div>
 
+    <!-- 오른쪽 열: 카드 4장 → 2장. 가격 변동 / 알림 · 행사 · 환율 기준은 한 장에서 선으로만 나눔 -->
     <aside class="detail-side" aria-label="가격 정보">
       <section class="card">
-        <div class="section-head" style="margin-bottom:8px">
-          <h2 style="font-size:17px">가격 변동</h2>
+        <div class="section-head">
+          <h2>가격 변동</h2>
           <div class="period-tabs" role="group" aria-label="기간">
             <button type="button" data-period="1m" aria-pressed="false">1개월</button>
             <button type="button" data-period="3m" aria-pressed="false">3개월</button>
@@ -82,27 +94,28 @@
           </div>
         </div>
         <div class="chart-box"><canvas id="priceChart" role="img" aria-label="기간별 최저 예상 구매비용 그래프"></canvas></div>
-        <div class="stat-grid" style="margin-top:12px" id="historyStats"></div>
-        <p class="small muted" style="margin:8px 0 0" id="historyNote"></p>
+        <p class="hist-verdict hidden" id="historyVerdict"></p>
+        <div class="stat-grid" id="historyStats"></div>
+        <p class="history-note" id="historyNote"></p>
       </section>
 
-      <section class="alert-box" id="alertBox">
-        <h2 style="margin:0;font-size:16px">목표 가격 알림</h2>
-        <form id="alertForm" class="row" novalidate>
-          <label for="targetPrice" class="sr-only">목표 가격 (원)</label>
-          <input id="targetPrice" name="target" type="number" min="1000" step="100" placeholder="목표 가격 (원)" inputmode="numeric">
-          <button type="submit" class="btn btn-accent btn-sm">알림 받기</button>
-        </form>
-        <button type="button" class="btn btn-line btn-sm alert-sub" id="lowestAlertBtn">최근 30일 최저가보다 내려가면 알림</button>
-        <div class="msg" id="alertMsg" aria-live="polite"></div>
+      <section class="card side-stack">
+        <div class="alert-box" id="alertBox">
+          <h2>목표 가격 알림</h2>
+          <form id="alertForm" class="row" novalidate>
+            <label for="targetPrice" class="sr-only">목표 가격 (원)</label>
+            <input id="targetPrice" name="target" type="number" min="1000" step="100" placeholder="목표 가격 (원)" inputmode="numeric">
+            <button type="submit" class="btn btn-accent btn-sm">알림 받기</button>
+          </form>
+          <button type="button" class="btn btn-line btn-sm alert-sub" id="lowestAlertBtn">최근 30일 최저가보다 내려가면 알림</button>
+          <div class="msg" id="alertMsg" aria-live="polite"></div>
+        </div>
+        <div class="side-part">
+          <h2>적용 가능한 행사</h2>
+          <div id="eventRows"></div>
+        </div>
+        <p class="side-part rate-basis" id="rateBasis"></p>
       </section>
-
-      <section class="card">
-        <h2 style="margin:0 0 10px;font-size:16px">이 상품에 적용 가능한 행사</h2>
-        <div id="eventRows"></div>
-      </section>
-
-      <p class="small muted" id="rateBasis"></p>
     </aside>
   </div>
 </template>

@@ -16,7 +16,12 @@ GP.ui = (function () {
     search: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>',
     heart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>',
     bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>',
-    user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>'
+    user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>',
+    // 특수문자(♥ ♡ ✓ ›) 대신 쓰는 작은 아이콘 (글자와 같은 크기 · 같은 색)
+    heartFill: '<svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>',
+    heartLine: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>',
+    check: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+    chev: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>'
   };
 
   /* ---------- 유틸 ---------- */
@@ -242,7 +247,7 @@ GP.ui = (function () {
 
     var html =
       '<div class="topbar"><div class="container">' +
-        '<div class="rates" id="ratesBar"><b style="color:var(--primary)">오늘의 환율</b><span class="muted">불러오는 중…</span></div>' +
+        '<div class="rates" id="ratesBar"><b class="rates-label">오늘의 환율</b><span class="muted">불러오는 중…</span></div>' +
         '<div class="links">' +
           '<button type="button" class="mode-toggle" id="modeToggle" aria-pressed="false"></button>' +
           authLinks +
@@ -320,7 +325,7 @@ GP.ui = (function () {
         return c === 'JPY' ? '<span>JPY(100) <b>' + fmt(map.JPY * 100) + '</b></span>' : '<span>' + c + ' <b>' + fmt(map[c]) + '</b></span>';
       }).join('');
       var basis = rateBasis(r);
-      bar.innerHTML = '<b style="color:var(--primary)">오늘의 환율</b>' + cells +
+      bar.innerHTML = '<b class="rates-label">오늘의 환율</b>' + cells +
         '<span>' + (basis ? esc(basis) + ' · ' : '') + esc(r.source || '') + '</span>';
       document.dispatchEvent(new CustomEvent('gp:rates', { detail: r })); // 홈 계산기가 실제 환율로 다시 계산
     }).catch(function () {
@@ -335,7 +340,7 @@ GP.ui = (function () {
     mount.innerHTML =
       '<footer class="site-footer"><div class="container">' +
         '<div><strong>GlobalPrice</strong><div>해외직구 가격비교 웹서비스 · TEAM SODA · 대진대학교 캡스톤디자인</div></div>' +
-        '<div style="max-width:560px">GlobalPrice는 가격 정보를 비교해 보여주며 상품 판매 · 결제에 관여하지 않아요. ' +
+        '<div class="footer-note">GlobalPrice는 가격 정보를 비교해 보여주며 상품 판매 · 결제에 관여하지 않아요. ' +
         '쿠폰 · 행사가는 쇼핑몰 조건에 따라 달라질 수 있고, 관부가세는 추정치로 실제 통관 세액과 다를 수 있어요.</div>' +
       '</div></footer>';
   }

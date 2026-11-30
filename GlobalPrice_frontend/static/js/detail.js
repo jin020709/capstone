@@ -81,10 +81,11 @@
     var c = o.calc, pt = P.parts(c);
     // 배송비: 쇼핑몰이 준 값 > 배송비 규칙(추정) > 모름. 모르면 합계에 빠져 있으니 "무료"로 보이면 안 됨
     var shipUnknown = c.shippingKnown === false;
-    var ship = shipUnknown ? '<span style="color:var(--warn-text)">확인 필요</span>' : (c.shippingFeeKrw ? P.won(c.shippingFeeKrw) : '무료');
+    // 표 안 상태는 점 달린 작은 태그로 (레퍼런스: Offer comparison 의 'Free' · '−30%')
+    var ship = shipUnknown ? '<span class="tag tag-warn tag-dot">확인 필요</span>' : (c.shippingFeeKrw ? '<span class="count-mono">' + P.won(c.shippingFeeKrw) + '</span>' : '<span class="tag tag-ok tag-dot">무료</span>');
     var e = useCoupon ? o.appliedEvent : null;
-    var perk = c.discountAmountKrw && e ? '<span class="perk" title="' + U.esc(e.eventName) + '">−' + P.won(c.discountAmountKrw) + '</span>' : '<span class="muted">—</span>';
-    var best = i === 0 && P.comparable(o) && product.offers.length > 1 ? ' <span class="badge" style="background:var(--accent);color:var(--on-accent)">최저</span>' : '';
+    var perk = c.discountAmountKrw && e ? '<span class="tag tag-sale" title="' + U.esc(e.eventName) + '">−' + P.won(c.discountAmountKrw) + '</span>' : '<span class="muted">—</span>';
+    var best = i === 0 && P.comparable(o) && product.offers.length > 1 ? ' <span class="badge badge-primary">최저</span>' : '';
     var rowId = 'bd-' + i; // 같은 쇼핑몰 판매처가 여러 건일 수 있어 순번으로
     var priceKrw = o.currency === 'KRW' ? (o.taxIncluded ? '관부가세 포함가' : '원화 표시가') : '≈ ' + P.won(c.productPriceKrw);
     var badges = staleBadge(o) + stockBadge(o);
@@ -94,12 +95,39 @@
       '<td data-label="배송비">' + ship + '</td>' +
       '<td data-label="혜택"' + (c.discountAmountKrw && e ? '' : ' class="no-perk"') + '>' + perk + '</td>' +
       '<td class="buy"><button type="button" class="breakdown-btn" aria-expanded="false" aria-controls="' + rowId + '">세부</button>' +
-        '<a class="btn ' + (i === 0 ? 'btn-primary' : 'btn-line') + ' btn-sm" href="' + U.esc(o.url) + '" target="_blank" rel="noopener">구매</a></td>' +
+        '<a class="btn ' + (i === 0 ? 'btn-primary' : 'btn-line') + ' btn-sm" href="' + U.esc(o.url) + '" target="_blank" rel="noopener">구매' +
+          '<svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M3.5 8.5l5-5M4.5 3.5h4v4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a></td>' +
     '</tr>' +
     '<tr class="hidden offer-detail" id="' + rowId + '"><td colspan="5">' +
       (o.title ? '<div class="listing-title full">' + U.esc(o.title) + '</div>' : '') +
       breakdownLine(o, c, pt, shipUnknown, e) +
     '</td></tr>';
+  }
+
+  // 최저가 구성 막대: 상품가 · 배송비 · 관부가세 · 수수료가 각각 얼마인지 요약 카드에서 바로 (예전엔 '세부'를 열어야 보였음)
+  function renderCostMix(o) {
+    var box = U.$('#costMix');
+    if (!o || !o.calc || o.total == null) { box.innerHTML = ''; return; }
+    var pt = P.parts(o.calc);
+    var segs = [
+      { k: 'item', label: '상품가' + (o.calc.discountAmountKrw && useCoupon ? '(할인 후)' : ''), v: pt.item },
+      { k: 'ship', label: '배송비', v: o.calc.shippingKnown === false ? 0 : pt.ship, note: o.calc.shippingKnown === false ? '확인 필요' : null },
+      { k: 'tax', label: '관세 · 부가세', v: pt.tax },
+      { k: 'fee', label: '결제 수수료', v: pt.fee }
+    ];
+    var sum = segs.reduce(function (a, s) { return a + (s.v || 0); }, 0) || 1;
+    var bar = segs.filter(function (s) { return s.v > 0; }).map(function (s) {
+      return '<i class="mix-' + s.k + '" style="width:' + (s.v / sum * 100).toFixed(2) + '%"></i>';
+    }).join('');
+    var legend = segs.map(function (s) {
+      var val = s.note ? s.note : s.v > 0 ? P.won(s.v) : (s.k === 'ship' ? '무료' : s.k === 'tax' ? '면세' : '₩0');
+      return '<li><i class="mix-' + s.k + '" aria-hidden="true"></i><span>' + s.label + '</span><b>' + val + '</b></li>';
+    }).join('');
+    var taxNote = o.taxIncluded ? '관부가세가 판매가에 포함된 상품이에요'
+      : o.calc.taxed ? '면세 기준 $' + Number(o.calc.exemptionUsd) + '을 넘어 관세 · 부가세가 붙어요' + (pt.tax ? '' : ' (세액 1만원 미만이라 ₩0)')
+      : '면세 기준 $' + Number(o.calc.exemptionUsd) + ' 이하라 관세 · 부가세가 없어요';
+    box.innerHTML = '<div class="mix-bar" role="img" aria-label="' + U.esc(segs.map(function (s) { return s.label + ' ' + (s.v > 0 ? P.won(s.v) : '0원'); }).join(', ')) + '">' + bar + '</div>' +
+      '<ul class="mix-legend">' + legend + '</ul><p class="mix-note">' + U.esc(taxNote) + '</p>';
   }
 
   function renderProduct() {
@@ -115,7 +143,7 @@
       (p.categoryName ? '<a href="search.html?q=' + encodeURIComponent(p.categoryName.split(' · ')[0]) + '">' + U.esc(p.categoryName) + '</a> › ' : '') + '<span>' + U.esc(p.name) + '</span>';
     document.title = p.name + ' — GlobalPrice';
     bind('badges', p.badges.map(function (b) { return '<span class="badge' + (b.indexOf('행사') > -1 ? ' badge-event' : '') + '">' + U.esc(b) + '</span>'; }).join('') +
-      '<span class="badge badge-primary">판매처 ' + av.length + '곳</span>');
+      '');
     bind('name', U.esc(p.name));
     var specBits = [];
     if (p.brand) specBits.push(U.esc(p.brand));
@@ -127,11 +155,15 @@
     bind('desc', p.description ? U.esc(p.description) : '');
     var one = p.offers.length === 1; // 1차는 상품 1건 = 판매처 1곳이 대부분
     bind('bestLabel', (useCoupon ? '쿠폰 적용 ' : '') + (one ? '' : '최저 ') + '예상 구매비용' + (useCoupon ? '' : ' (쿠폰 미적용)'));
-    bind('best', P.won(p.bestTotal));
-    bind('bestNormal', useCoupon && p.bestNormalTotal > p.bestTotal ? P.won(p.bestNormalTotal) : '');
+    // KREAM 가격 표기: '9% 1,805,000원' — 쿠폰 전 가격 대비 할인율을 빨갛게 앞에
+    var discounted = useCoupon && p.bestNormalTotal > p.bestTotal;
+    bind('best', P.won(p.bestTotal).replace('₩', '') + '<small>원</small>');
+    bind('pct', discounted ? Math.round((1 - p.bestTotal / p.bestNormalTotal) * 100) + '%' : '');
+    bind('bestNormal', discounted ? P.won(p.bestNormalTotal) : '');
     var top = av[0];
     bind('bestStore', U.esc(top.storeName) + (useCoupon && top.appliedEvent ? ' · ' + U.esc(top.appliedEvent.eventName) : ''));
     bind('buyLink', top.url, 'href');
+    renderCostMix(top);
     bind('count', String(av.length) + (av.length < p.offers.length ? ' / ' + p.offers.length : ''));
     var nStale = av.filter(function (o) { return o.status === 'stale'; }).length;
     var nOff = p.offers.filter(function (o) { return o.status === 'unavailable'; }).length;
@@ -151,8 +183,8 @@
     renderConfigs();
     U.$('#eventRows').innerHTML = (p.events || []).length ? p.events.map(function (e) {
       return '<div class="event-row"><div class="event-row-head"><span><b>' + U.esc(e.name) + '</b> <span class="muted">· ' + U.esc(e.storeName) + '</span></span>' +
-        '<span style="color:var(--primary);font-weight:700;flex:none">' + eventPeriod(e) + '</span></div>' + U.eventAlerts.buttonsHTML(e) + '</div>';
-    }).join('') : '<p class="small muted" style="margin:0">현재 적용 가능한 행사가 없어요.</p>';
+        '<span class="event-row-period">' + eventPeriod(e) + '</span></div>' + U.eventAlerts.buttonsHTML(e) + '</div>';
+    }).join('') : '<p class="side-empty">현재 적용 가능한 행사가 없어요.</p>';
     var rt = p.rates || {}, rmap = rt.rates || {};
     U.$('#rateBasis').textContent = ['환율 ' + (U.rateBasis(rt) || '—'), rt.source, rmap.USD != null ? 'USD ' + Number(rmap.USD).toLocaleString('ko-KR') : null].filter(Boolean).join(' · ');
     renderWish();
@@ -171,7 +203,7 @@
     var chip = function (value, label) {
       return '<button type="button" class="chip" data-color="' + U.esc(value) + '" aria-pressed="' + String(colorFilter === value) + '">' + U.esc(label) + '</button>';
     };
-    box.innerHTML = '<span class="small muted" style="align-self:center">색상</span>' + chip('', '전체') +
+    box.innerHTML = '<span class="chip-row-label">색상</span>' + chip('', '전체') +
       colors.map(function (c) { return chip(c.name, c.name + (c.bestTotal != null ? ' ' + P.won(c.bestTotal) : '') + ' · ' + c.offerCount + '곳'); }).join('');
   }
   function renderOffers() {
@@ -200,7 +232,7 @@
     var b = U.$('#wishBtn');
     var on = GP.api.isWished(id);
     b.setAttribute('aria-pressed', String(on));
-    b.textContent = on ? '♥ 관심 상품 해제' : '♡ 관심 상품';
+    b.innerHTML = (on ? U.ICON.heartFill + '관심 상품 해제' : U.ICON.heartLine + '관심 상품');
   }
 
 
@@ -256,6 +288,7 @@
     // 이력은 검색되거나 갱신된 날에만 쌓임 → 새로 조회된 상품은 비어 있을 수 있음
     if (!raw.length) {
       if (chart) { chart.destroy(); chart = null; }
+      U.$('#historyVerdict').className = 'hist-verdict hidden';
       box.innerHTML = U.stateHTML('empty', '선택한 기간에 쌓인 가격 기록이 아직 없어요.');
       U.$('#historyStats').innerHTML = '';
       U.$('#historyNote').textContent = '관심 상품에 담으면 6시간마다 가격을 기록해요.';
@@ -273,11 +306,19 @@
     var max = sameAsServer && sm.maxKrw != null ? sm.maxKrw : Math.max.apply(null, vals);
     var avg = sameAsServer && sm.avgKrw != null ? sm.avgKrw : Math.round(vals.reduce(function (a, b) { return a + b; }, 0) / vals.length);
     U.$('#historyStats').innerHTML =
-      '<div><span class="small muted">기간 최저</span><b style="color:var(--discount)">' + P.won(min) + '</b></div>' +
+      '<div><span class="small muted">기간 최저</span><b class="is-min">' + P.won(min) + '</b></div>' +
       '<div><span class="small muted">기간 평균</span><b>' + P.won(avg) + '</b></div>' +
       '<div><span class="small muted">기간 최고</span><b>' + P.won(max) + '</b></div>';
+    // 한 줄 해석: 지금 가격이 기간 최저보다 얼마나 비싼지 (레퍼런스: Akakçe 의 변동률 배지)
+    var verdict = U.$('#historyVerdict'), now = vals[vals.length - 1];
+    if (rows.length > 1 && min > 0) {
+      var diff = now - min, pct = Math.round(diff / min * 1000) / 10;
+      var label = { '1m': '1개월', '3m': '3개월', '6m': '6개월', '1y': '1년' }[period] || '기간';
+      verdict.className = 'hist-verdict ' + (diff <= 0 ? 'is-low' : pct <= 3 ? 'is-near' : 'is-high');
+      verdict.innerHTML = diff <= 0 ? '<b>지금이 ' + label + ' 중 최저가예요</b>'
+        : '지금 가격은 ' + label + ' 최저보다 <b>' + P.won(diff) + ' (+' + pct + '%)</b> 비싸요' + (pct <= 3 ? ' · 거의 최저가' : '');
+    } else verdict.className = 'hist-verdict hidden';
     var note = [];
-    if (rows.length > 1 && vals[vals.length - 1] <= min) note.push('지금이 선택한 기간 중 가장 낮은 가격이에요.');
     if (rows.length === 1) note.push('기록이 하루치뿐이에요. 조회 · 갱신될 때마다 쌓여요.');
     if (MOCK) note.push('예시 데이터');
     else if (useCoupon && sameAsServer) note.push('저장된 이력은 쿠폰 미적용 기준이에요.');
@@ -403,7 +444,17 @@
       GP.api.toggleWish(id).then(function () { renderWish(); U.toast(GP.api.isWished(id) ? '관심 상품에 담았어요.' : '관심 상품에서 뺐어요.'); })
         .catch(function (e) { if (e.status === 401) location.href = 'login.html?next=' + encodeURIComponent(location.pathname.split('/').pop() + location.search); else U.toast(e.message); });
     });
+    // 요약 카드의 '가격 알림' 버튼: 오른쪽 알림 상자로 내려가서 목표가 칸에 바로 입력
+    U.$('#alertJump').addEventListener('click', function (e) {
+      e.preventDefault();
+      var box = U.$('#alertBox');
+      box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      box.classList.remove('flash'); void box.offsetWidth; box.classList.add('flash');
+      var input = U.$('#targetPrice');
+      if (input && !input.disabled) setTimeout(function () { input.focus({ preventScroll: true }); }, 350);
+    });
     if (!GP.config.FEATURES.alerts) {
+      U.$('#alertJump').classList.add('hidden');
       // 2차 확장 기능: 자리만 보여주고 입력은 막음
       var box = U.$('#alertBox');
       box.classList.add('is-disabled');
@@ -423,7 +474,7 @@
     var lowBtn = U.$('#lowestAlertBtn'), lowAlertId = null;
     var paintLow = function () {
       lowBtn.setAttribute('aria-pressed', String(!!lowAlertId));
-      lowBtn.textContent = lowAlertId ? '✓ 최근 30일 최저가 알림 받는 중 (끄기)' : '최근 30일 최저가보다 내려가면 알림';
+      lowBtn.innerHTML = lowAlertId ? U.ICON.check + '최근 30일 최저가 알림 받는 중 (끄기)' : '최근 30일 최저가보다 내려가면 알림';
     };
     var findLow = function () {
       if (!GP.api.me()) { lowAlertId = null; paintLow(); return Promise.resolve(); }

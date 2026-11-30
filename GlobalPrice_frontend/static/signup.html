@@ -15,7 +15,7 @@
 <main class="page container">
   <section class="card auth-wrap">
     <h1>회원가입</h1>
-    <p class="muted" style="margin:0 0 16px;font-size:14px">가입하면 관심 상품 저장과 가격 하락 알림을 받을 수 있어요.</p>
+    <p class="auth-lede">가입하면 관심 상품 저장과 가격 하락 알림을 받을 수 있어요.</p>
     <form id="signupForm" novalidate>
       <div class="field">
         <label for="email">이메일</label>
@@ -37,14 +37,14 @@
         <input id="password2" name="password2" type="password" autocomplete="new-password" required>
         <span class="error-text" id="password2Err"></span>
       </div>
-      <label class="small" style="display:flex;gap:8px;align-items:flex-start">
-        <input type="checkbox" name="agree" id="agree" style="margin-top:3px;accent-color:var(--primary)">
+      <label class="agree-row">
+        <input type="checkbox" name="agree" id="agree">
         <span>(필수) 이용약관 및 개인정보 수집 · 이용에 동의합니다.</span>
       </label>
       <span class="error-text" id="agreeErr"></span>
-      <p class="error-text" id="formErr" role="alert" style="margin:0"></p>
+      <p class="error-text" id="formErr" role="alert"></p>
       <button type="submit" class="btn btn-primary">가입하기</button>
-      <p class="small" style="text-align:center;margin:0">이미 회원이신가요? <a href="login.html">로그인</a></p>
+      <p class="auth-switch">이미 회원이신가요? <a href="login.html">로그인</a></p>
     </form>
   </section>
 </main>

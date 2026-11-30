@@ -15,7 +15,7 @@
 <main class="page container">
   <section class="card auth-wrap">
     <h1>로그인</h1>
-    <p class="muted" style="margin:0 0 16px;font-size:14px">관심 상품과 가격 하락 알림을 이용하려면 로그인해 주세요.</p>
+    <p class="auth-lede">관심 상품과 가격 하락 알림을 이용하려면 로그인해 주세요.</p>
     <form id="loginForm" novalidate>
       <div class="field">
         <label for="email">이메일</label>
@@ -27,9 +27,9 @@
         <input id="password" name="password" type="password" autocomplete="current-password" required minlength="8">
         <span class="error-text" id="passwordErr"></span>
       </div>
-      <p class="error-text" id="formErr" role="alert" style="margin:0"></p>
+      <p class="error-text" id="formErr" role="alert"></p>
       <button type="submit" class="btn btn-primary">로그인</button>
-      <p class="small" style="text-align:center;margin:0">아직 회원이 아니신가요? <a href="signup.html">회원가입</a></p>
+      <p class="auth-switch">아직 회원이 아니신가요? <a href="signup.html">회원가입</a></p>
     </form>
   </section>
 </main>

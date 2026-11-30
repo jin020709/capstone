@@ -14,13 +14,14 @@
     box.innerHTML = U.stateHTML('loading', '불러오는 중…');
     GP.api.getWishlist().then(function (list) {
       list = list || [];
-      if (!list.length) { box.innerHTML = U.stateHTML('empty', '아직 담은 상품이 없어요. 상품 상세에서 ♡ 관심 상품을 눌러 보세요.'); return; }
+      U.$('#wishCount').textContent = list.length ? String(list.length) : '';
+      if (!list.length) { box.innerHTML = U.stateHTML('empty', '아직 담은 상품이 없어요. 상품 상세에서 관심 상품 버튼을 눌러 보세요.'); return; }
       box.innerHTML = list.map(function (p) {
         var sub = [p.bestStore ? (p.offerCount > 1 ? '최저 ' : '') + p.bestStore : null, p.offerCount > 1 ? '판매처 ' + p.offerCount + '곳' : null].filter(Boolean).join(' · ');
         // 품절 · 환율 없음 등으로 비교할 가격이 없으면 bestTotal 이 null
-        var price = p.bestTotal != null ? '<span class="price" style="font-size:18px">' + P.won(p.bestTotal) + '</span>' : '<span class="small muted">가격 확인 불가</span>';
+        var price = p.bestTotal != null ? '<span class="price row-price">' + P.won(p.bestTotal) + '</span>' : '<span class="small muted">가격 확인 불가</span>';
         return '<div class="list-row">' + thumb(p) +
-          '<div style="flex:1;min-width:0"><a href="detail.html?id=' + p.id + '" style="font-weight:700;color:var(--text);text-decoration:none">' + U.esc(p.name) + '</a>' +
+          '<div class="row-main"><a class="row-title" href="detail.html?id=' + p.id + '">' + U.esc(p.name) + '</a>' +
           (sub ? '<div class="small muted">' + U.esc(sub) + '</div>' : '') + '</div>' + price +
           '<button type="button" class="btn btn-line btn-sm" data-unwish="' + p.id + '">삭제</button></div>';
       }).join('');
@@ -42,14 +43,14 @@
       box.innerHTML = list.map(function (a) {
         var basis = a.alertBasis || 'TARGET_PRICE';
         var title = a.productId != null
-          ? '<a href="detail.html?id=' + a.productId + '" style="font-weight:700;color:var(--text);text-decoration:none">' + U.esc(a.productName || '상품 ' + a.productId) + '</a>'
+          ? '<a class="row-title" href="detail.html?id=' + a.productId + '">' + U.esc(a.productName || '상품 ' + a.productId) + '</a>'
           : '<b>' + U.esc(a.eventName || '행사 알림') + '</b>';
         var meta = ['설정 ' + U.fmtTime(a.createdAt)];
         if (a.lastNotifiedAt) meta.push('마지막 알림 ' + U.ago(a.lastNotifiedAt));
         if (a.isActive === false) meta.push('꺼짐');
-        return '<div class="list-row"><div style="flex:1;min-width:0">' + title +
+        return '<div class="list-row"><div class="row-main">' + title +
           '<div class="small muted">' + U.esc(meta.join(' · ')) + '</div></div>' +
-          '<span style="font-weight:700">' + U.esc((BASIS[basis] || BASIS.TARGET_PRICE)(a)) + '</span>' +
+          '<span class="tag tag-basis">' + U.esc((BASIS[basis] || BASIS.TARGET_PRICE)(a)) + '</span>' +
           '<button type="button" class="btn btn-line btn-sm" data-unalert="' + a.id + '">삭제</button></div>';
       }).join('');
     }).catch(function (e) { box.innerHTML = U.errorHTML(e); });
@@ -59,7 +60,7 @@
     var box = U.$('#notiList');
     GP.api.getNotifications({ page: notiPage, size: 10 }).then(function (r) {
       var items = r.items || [], unread = r.unreadCount || 0;
-      U.$('#notiCount').textContent = unread ? '안 읽음 ' + unread : '';
+      U.$('#notiCount').textContent = unread ? String(unread) : '';
       U.$('#notiReadAll').classList.toggle('hidden', !items.some(function (n) { return !n.readAt; }));
       if (!items.length) { box.innerHTML = U.stateHTML('empty', '받은 알림이 없어요. 가격 알림을 설정하면 조건에 맞을 때 여기에 쌓여요.'); }
       else box.innerHTML = items.map(function (n) {

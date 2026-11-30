@@ -12,26 +12,35 @@
 <body data-page="mypage">
 <div id="site-header"></div>
 
-<main class="page container">
-  <h1 class="page-title">관심 상품 · 가격 알림</h1>
-  <div id="needLogin" class="card hidden">
-    <p style="margin:0 0 12px">관심 상품과 알림은 로그인 후 이용할 수 있어요.</p>
-    <a class="btn btn-primary" href="login.html?next=mypage.html">로그인</a>
+<main class="page container my-page">
+  <!-- KREAM 마이 페이지: 왼쪽 메뉴 · 오른쪽 내용 (큰 제목 + 검정 굵은 선 + 얇은 선 목록) -->
+  <nav class="my-nav" aria-label="마이 페이지 메뉴">
+    <h1>마이 페이지</h1>
+    <strong>쇼핑 정보</strong>
+    <a href="#wish">관심 상품</a>
+    <a href="#notis">받은 알림</a>
+    <a href="#alerts">가격 알림</a>
+  </nav>
+  <div class="my-content">
+    <div id="needLogin" class="hidden my-login">
+      <p class="need-login-msg">관심 상품과 알림은 로그인 후 이용할 수 있어요.</p>
+      <a class="btn btn-primary" href="login.html?next=mypage.html">로그인</a>
+    </div>
+    <section class="my-block" id="wish">
+      <div class="section-head"><h2>관심 상품 <span class="count-mono" id="wishCount"></span></h2></div>
+      <div class="list-panel" id="wishList"></div>
+    </section>
+    <section class="my-block" id="notis">
+      <div class="section-head"><h2>받은 알림 <span class="count-mono" id="notiCount"></span></h2>
+        <button type="button" class="btn btn-line btn-sm hidden" id="notiReadAll">모두 읽음</button></div>
+      <div class="list-panel" id="notiList"></div>
+      <nav class="pager hidden" id="notiPager" aria-label="받은 알림 페이지"></nav>
+    </section>
+    <section class="my-block" id="alerts">
+      <div class="section-head"><h2>가격 알림</h2><span class="section-note">조건에 맞으면 하루 한 번 알려드려요</span></div>
+      <div class="list-panel" id="alertList"></div>
+    </section>
   </div>
-  <section class="card" id="wish">
-    <div class="section-head"><h2 style="font-size:19px">관심 상품</h2></div>
-    <div id="wishList"></div>
-  </section>
-  <section class="card" id="notis">
-    <div class="section-head"><h2 style="font-size:19px">받은 알림 <span style="color:var(--primary)" id="notiCount"></span></h2>
-      <button type="button" class="btn btn-line btn-sm hidden" id="notiReadAll">모두 읽음</button></div>
-    <div id="notiList"></div>
-    <nav class="pager hidden" id="notiPager" aria-label="받은 알림 페이지"></nav>
-  </section>
-  <section class="card" id="alerts">
-    <div class="section-head"><h2 style="font-size:19px">설정한 가격 알림</h2><span class="small muted">조건에 맞으면 하루 한 번 알려드려요</span></div>
-    <div id="alertList"></div>
-  </section>
 </main>
 
 <div id="site-footer"></div>

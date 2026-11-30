@@ -12,70 +12,80 @@
 <body data-page="search">
 <div id="site-header"></div>
 
-<main class="page container" style="gap:16px">
-  <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px">
+<main class="page container page-tight">
+  <div class="result-head">
     <h1 class="page-title" id="resultTitle">검색 결과</h1>
     <span class="small muted" id="ratesNote"></span>
   </div>
 
-  <div class="search-layout">
-    <aside class="card filters" id="filterPanel" aria-label="검색 필터">
-      <form id="filterForm">
-        <fieldset>
-          <legend>판매처</legend>
-          <!-- 목록은 search.js 가 그림: 목업 = mock-data.js stores, 실제 서버 = config.js STORES -->
-          <div id="storeFilter" class="filter-list"></div>
-        </fieldset>
-        <fieldset style="margin-top:18px">
-          <legend>출발 국가</legend>
+  <!-- 다나와 '상세검색' 표: 조건 이름 | 선택지 한 줄씩. 결과에서 뽑은 모델 · 용량 · 색상(facetBox)도 같은 표 모양 -->
+  <section class="detail-search" id="filterPanel" aria-label="검색 조건">
+    <form id="filterForm">
+      <div class="ds-row">
+        <span class="ds-name">판매처</span>
+        <!-- 목록은 search.js 가 그림: 목업 = mock-data.js stores, 실제 서버 = config.js STORES -->
+        <div class="ds-opts" id="storeFilter"></div>
+      </div>
+      <div class="ds-row">
+        <span class="ds-name">출발 국가</span>
+        <div class="ds-opts">
           <label><input type="checkbox" name="countries" value="US">미국</label>
           <label><input type="checkbox" name="countries" value="CN">중국</label>
           <label><input type="checkbox" name="countries" value="JP">일본</label>
           <label><input type="checkbox" name="countries" value="KRW">원화 결제 (국내 직구관)</label>
-        </fieldset>
-        <fieldset style="margin-top:18px">
-          <legend>행사 · 혜택</legend>
+        </div>
+      </div>
+      <div class="ds-row">
+        <span class="ds-name">행사 · 혜택</span>
+        <div class="ds-opts">
           <label><input type="checkbox" name="benefits" value="event">행사 · 쿠폰 진행 중</label>
           <label><input type="checkbox" name="benefits" value="freeShip">무료배송</label>
           <label class="mock-only"><input type="checkbox" name="benefits" value="taxIncluded">관부가세 포함가</label>
           <label><input type="checkbox" name="inStock" value="true">품절 제외</label>
-        </fieldset>
-        <fieldset style="margin-top:18px">
-          <legend>예상 구매비용 (원)</legend>
-          <div class="price-range">
-            <label for="minPrice" class="sr-only">최소 금액</label>
-            <input id="minPrice" name="minPrice" type="number" min="0" step="1000" placeholder="최소" inputmode="numeric">
-            <span aria-hidden="true">~</span>
-            <label for="maxPrice" class="sr-only">최대 금액</label>
-            <input id="maxPrice" name="maxPrice" type="number" min="0" step="1000" placeholder="최대" inputmode="numeric">
-          </div>
-          <button type="button" class="btn btn-line btn-sm" id="priceApply">금액 적용</button>
-        </fieldset>
-        <button type="reset" class="btn btn-line btn-sm" style="margin-top:18px;width:100%">필터 초기화</button>
-      </form>
-      <div class="ad-slot" data-ad-slot="search-side" style="min-height:240px">광고 영역 (300×250)</div>
-      <button type="button" class="btn btn-primary filter-close" id="filterClose">결과 보기</button>
-    </aside>
+        </div>
+      </div>
+      <div class="ds-row">
+        <span class="ds-name">예상 구매비용</span>
+        <div class="ds-opts price-range">
+          <label for="minPrice" class="sr-only">최소 금액</label>
+          <input id="minPrice" name="minPrice" type="number" min="0" step="1000" placeholder="최소" inputmode="numeric"><span>원</span>
+          <span aria-hidden="true">~</span>
+          <label for="maxPrice" class="sr-only">최대 금액</label>
+          <input id="maxPrice" name="maxPrice" type="number" min="0" step="1000" placeholder="최대" inputmode="numeric"><span>원</span>
+          <button type="button" class="btn btn-primary btn-sm" id="priceApply">적용</button>
+          <button type="reset" class="btn btn-line btn-sm">초기화</button>
+        </div>
+      </div>
+    </form>
+    <div class="facet-box hidden" id="facetBox" aria-label="상품 조건 선택"></div>
+    <button type="button" class="btn btn-primary filter-close" id="filterClose">결과 보기</button>
+  </section>
 
+  <div class="search-layout">
     <section class="results" aria-label="검색 결과 목록">
-      <div class="card result-toolbar">
-        <!-- 좁은 화면에서만 보임: 필터를 접어 두고 결과를 먼저 보여줌 -->
-        <button type="button" class="btn btn-line btn-sm filter-toggle" id="filterToggle" aria-expanded="false" aria-controls="filterPanel">필터<span class="filter-count" id="filterCount"></span></button>
+      <!-- 다나와 결과 머리줄: 정렬은 글자 링크 · 오른쪽에 쿠폰 적용 스위치 -->
+      <div class="result-toolbar">
+        <!-- 좁은 화면에서만 보임: 조건 표를 접어 두고 결과를 먼저 보여줌 -->
+        <button type="button" class="btn btn-line btn-sm filter-toggle" id="filterToggle" aria-expanded="false" aria-controls="filterPanel">검색 조건<span class="filter-count" id="filterCount"></span></button>
         <div class="sort-group" role="group" aria-label="정렬">
           <button type="button" data-sort="total" aria-pressed="true">예상 구매비용 낮은순</button>
           <button type="button" class="mock-only" data-sort="popular" aria-pressed="false">인기순</button>
           <button type="button" class="mock-only" data-sort="rating" aria-pressed="false">평점순</button>
           <button type="button" data-sort="discount" aria-pressed="false">할인율순</button>
         </div>
-        <button type="button" class="toggle" id="couponToggle" role="switch" aria-checked="true">쿠폰 · 행사 적용가로 보기<span class="track" aria-hidden="true"></span></button>
+        <button type="button" class="toggle" id="couponToggle" role="switch" aria-checked="true">쿠폰 · 행사 적용가<span class="track" aria-hidden="true"></span></button>
       </div>
+      <div class="active-filters hidden" id="activeFilters" aria-label="적용된 조건"></div>
       <p class="status-note hidden" id="sourceNote" role="status"></p>
-      <!-- 다나와식 상단 체크표: 검색 결과에 있는 제조사 · 모델 · 용량 · 색상만 자동으로 뜸 -->
-      <div class="card facet-box hidden" id="facetBox" aria-label="상품 조건 선택"></div>
       <div id="resultList" aria-live="polite"></div>
       <nav class="pager hidden" id="pager" aria-label="검색 결과 페이지"></nav>
       <p class="notice">* <span class="mock-only">예시 데이터. </span>가격은 쿠폰 · 배송비 · 관부가세(추정) · 해외결제 수수료를 반영한 원화 예상 구매비용이며, 쿠폰은 쇼핑몰 · 회원 조건에 따라 달라질 수 있어요. 판매처 순위는 광고와 무관해요.</p>
     </section>
+
+    <!-- 다나와 오른쪽 열 -->
+    <aside class="search-aside" aria-label="광고">
+      <div class="ad-slot" data-ad-slot="search-side" style="min-height:240px">광고 영역 (300×250)</div>
+    </aside>
   </div>
 </main>
 
