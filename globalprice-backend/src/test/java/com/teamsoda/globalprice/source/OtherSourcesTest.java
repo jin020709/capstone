@@ -133,7 +133,17 @@ class OtherSourcesTest {
         });
         String body = http.requests().getFirst().body();
         assertThat(body).contains("method=aliexpress.affiliate.product.query").contains("ship_to_country=KR")
-                .contains("sign_method=sha256").contains("sign=").contains("timestamp=1794614400000");
+                .contains("sign_method=sha256").contains("sign=").contains("timestamp=1794614400000")
+                .doesNotContain("category_ids");   // 휴대폰 검색이 아니면 범주를 붙이지 않음
+    }
+
+    /** 휴대폰 검색: 범주 없이는 관련도 상위가 전부 케이스라 액세서리 필터 뒤 0건 → 휴대폰 범주(5090301)로 좁힌다 */
+    @Test
+    void aliexpress_phoneQuery_sendsMobilePhoneCategory() {
+        http.on("/sync", Response.json(sample("aliexpress-query.json")));
+        AliExpressSource s = new AliExpressSource(props, TestProps.rest(props), TestProps.MAPPER, Clock.systemUTC());
+        s.search("poco x8 pro", new SearchOptions(20, true));
+        assertThat(http.requests().getFirst().body()).contains("category_ids=5090301");
     }
 
     /**

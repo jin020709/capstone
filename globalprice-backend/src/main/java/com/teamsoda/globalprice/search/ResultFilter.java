@@ -76,6 +76,16 @@ public class ResultFilter {
         return forBrand == null || !forBrand.matcher(title).find();
     }
 
+    /** 검색어가 액세서리를 찾는지 ("iphone 15 case", "for poco x8 pro"). 이때는 쇼핑몰 검색을 휴대폰 범주로 좁히지 않는다 */
+    public boolean wantsAccessory(String query) {
+        String q = query == null ? "" : query.toLowerCase(Locale.ROOT);
+        if (FOR_MODEL.matcher(q).find() || FOR_ANY.matcher(q).find()) return true;
+        for (Pattern p : accessory) {
+            if (p.matcher(q).find()) return true;
+        }
+        return false;
+    }
+
     private static final Pattern WATCH = Pattern.compile("(?<![a-z])watch(?![a-z])");
 
     /** 정규식 목록 중 하나라도 (영문 단어 경계). 목록이 비면 아무것도 안 걸림 */

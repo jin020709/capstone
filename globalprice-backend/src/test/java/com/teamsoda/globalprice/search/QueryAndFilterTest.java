@@ -27,6 +27,18 @@ class QueryAndFilterTest {
         assertThat(normalizer.normalize("MacBook Air").sourceQuery()).isEqualTo("MacBook Air");
     }
 
+    /** 액세서리를 찾는 검색어면 쇼핑몰 검색을 휴대폰 범주로 좁히면 안 됨 (케이스가 안 나오게 됨) */
+    @Test
+    void wantsAccessory_detectsAccessorySearches() {
+        assertThat(filter.wantsAccessory("iphone 15 case")).isTrue();
+        assertThat(filter.wantsAccessory("poco x8 pro screen protector")).isTrue();
+        assertThat(filter.wantsAccessory("케이스 아이폰")).isTrue();
+        assertThat(filter.wantsAccessory("for iphone 15")).isTrue();
+        assertThat(filter.wantsAccessory("poco x8 pro")).isFalse();
+        assertThat(filter.wantsAccessory("iphone 15")).isFalse();
+        assertThat(filter.wantsAccessory(null)).isFalse();
+    }
+
     @Test
     void filter_rejectsUsedAndAccessories() {
         assertThat(filter.accept(o("Apple iPhone 17 256GB", "NEW"), "iphone 17")).isTrue();
