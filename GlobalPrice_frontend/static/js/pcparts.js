@@ -7,7 +7,10 @@
   var GP = window.GP = window.GP || {};
 
   // 액세서리 · 완제품 · 중고는 분류하지 않음 (쿨러 · 노트북 · 본체 등)
-  var NOT_PART = /cooler|쿨러|\bfan\b|thermal|paste|bracket|holder|backplate|riser|cable|laptop|notebook|노트북|desktop\s*pc|gaming\s*pc|완제품|본체|mini\s*pc|\bused\b|중고|refurb/i;
+  var NOT_PART = /t-?shirt|티셔츠|magnet|keychain|key\s*chain|porte-cl|sticker|poster|\bmug\b|ornament|jewel|earring|necklace|cufflink|gift|mainboard|motherboard|메인보드|cooler|쿨러|\bfan\b|thermal|paste|bracket|holder|backplate|riser|cable|\bused\b|중고|refurb/i;
+  // 노트북 · 본체 완제품은 빼되, '노트북용 CPU(프로세서)' 단품은 분류함
+  var SYSTEM = /laptop|notebook|노트북|desktop\s*pc|gaming\s*pc|완제품|본체|mini\s*pc/i;
+  var CHIP_ONLY = /processor|\bcpu\b|프로세서/i;
 
   // 코어 · 스레드 (다나와 표기: P8+E12코어 → 20코어). 표에 없는 모델은 해당 줄에서 빠짐
   var CORES = {
@@ -22,6 +25,9 @@
     '9950X3D': [16, 32], '9950X': [16, 32], '9900X3D': [12, 24], '9900X': [12, 24], '9800X3D': [8, 16], '9700X': [8, 16], '9600X': [6, 12], '9600': [6, 12],
     '7950X3D': [16, 32], '7950X': [16, 32], '7900X': [12, 24], '7800X3D': [8, 16], '7700X': [8, 16], '7700': [8, 16], '7600X': [6, 12], '7600': [6, 12], '7500F': [6, 12],
     '8700G': [8, 16], '8600G': [6, 12], '8500G': [6, 12],
+    // EPYC 4005 (AM5, 젠5) · 4004 (AM5, 젠4)
+    '4585PX': [16, 32], '4565P': [16, 32], '4545P': [16, 32], '4465P': [12, 24], '4345P': [8, 16], '4245P': [6, 12],
+    '4584PX': [16, 32], '4564P': [16, 32], '4484PX': [12, 24], '4464P': [12, 24], '4364P': [8, 16], '4344P': [8, 16], '4244P': [6, 12], '4124P': [4, 8],
     '5950X': [16, 32], '5900X': [12, 24], '5800X3D': [8, 16], '5800X': [8, 16], '5700X3D': [8, 16], '5700X': [8, 16], '5700G': [8, 16], '5600X': [6, 12], '5600': [6, 12], '5600G': [6, 12], '5500': [6, 12]
   };
 
@@ -50,10 +56,46 @@
       }[s];
       if (!info) return null;
       code = info[0]; codeYear = info[1]; kind = '라이젠' + m[1] + '-' + info[2]; socket = info[3];
+    } else if ((m = n.match(/epyc\s*(?:™\s*)?(4\d{2}[45]p?x?)/i)) || (m = n.match(/epyc\s*(?:™\s*)?(4\d{3}p?x?)/i))) {
+      // EPYC 4004 · 4005 : 라이젠과 같은 AM5 소켓 서버용 (9950X 대신 추천되는 4585PX 등)
+      maker = 'AMD'; model = m[1].toUpperCase();
+      var five = model[3] === '5';
+      code = five ? '그라도' : '라파엘'; codeYear = five ? 2025 : 2024;
+      kind = 'EPYC ' + (five ? '4005' : '4004'); socket = 'AMD(소켓AM5)';
+    } else if ((m = n.match(/\bi([3579])\s*-?\s*([2-9])(\d{2,3})([a-z]{0,2})\b/i)) || (m = n.match(/\bi([3579])\s*-?\s*(\d)(\d{2})([a-z]{0,2})\b/i))) {
+      // 구형 인텔 코어 (1~9세대). 세 자리(620M)는 1세대
+      maker = '인텔'; model = (m[2] + m[3] + m[4]).toUpperCase();
+      var og = m[3].length === 2 ? 1 : Number(m[2]);
+      var mobile = /^(m|qm|hq|h|u|y|mq|xm|hk)$/i.test(m[4]) || /laptop|notebook|mobile|pga988|socket\s*g[12]/i.test(n);
+      code = ['', '네할렘', '샌디브릿지', '아이비브릿지', '하스웰', '브로드웰', '스카이레이크', '카비레이크', '커피레이크', '커피레이크-R'][og];
+      codeYear = [0, 2010, 2011, 2012, 2013, 2015, 2015, 2017, 2017, 2018][og];
+      kind = '코어 i' + m[1] + ' ' + og + '세대';
+      socket = mobile ? '인텔(노트북용)' : ({ 1: '인텔(소켓1156)', 2: '인텔(소켓1155)', 3: '인텔(소켓1155)', 4: '인텔(소켓1150)', 5: '인텔(소켓1150)' }[og] || (og >= 8 ? '인텔(소켓1151v2)' : '인텔(소켓1151)'));
+    } else if ((m = n.match(/xeon\s*(?:(platinum|gold|silver|bronze|e[357])[-\s]*)?/i))) {
+      maker = '인텔'; model = '';
+      code = '제온'; codeYear = 2000;
+      kind = '제온' + (m[1] ? ' ' + m[1][0].toUpperCase() + m[1].slice(1).toLowerCase() : '');
+      socket = null;
+    } else if ((m = n.match(/\b(fx|a\d{1,2})[-\s]?(\d{4})/i)) && /amd|fx-|socket|processor|cpu/i.test(n)) {
+      maker = 'AMD'; model = '';
+      var fx = /^fx$/i.test(m[1]);
+      code = fx ? '불도저 · 파일드라이버' : 'APU (A 시리즈)'; codeYear = 2012;
+      kind = fx ? 'FX 시리즈' : 'A 시리즈'; socket = null;
     } else return null;
-    var tags = { maker: maker, code: code + ' (' + codeYear + ')', kind: kind, socket: socket };
+    // 소켓 · 코어 수가 표에 없으면 상품명에서 읽음 (LGA1150, Socket AM4, 12 Core, Quad-Core 등)
+    if (!socket) {
+      var sk = n.match(/(?:fc)?lga\s*-?\s*(\d{3,4}(?:-\d)?)/i) || n.match(/socket\s*(am\d\+?|fm\d\+?|\d{3,4})/i);
+      socket = sk ? (/^\d/.test(sk[1]) ? '인텔(소켓' + sk[1] + ')' : 'AMD(소켓' + sk[1].toUpperCase() + ')') : null;
+    }
+    var tags = { maker: maker, code: code === '제온' ? '제온 (서버용)' : code + ' (' + codeYear + ')', kind: kind };
+    if (socket) tags.socket = socket;
     var c = CORES[model];
-    if (c) { tags.cores = c[0] + '코어'; tags.threads = c[1] + '스레드'; }
+    if (!c) {
+      var WORD = { dual: 2, quad: 4, six: 6, hexa: 6, eight: 8, octa: 8, ten: 10, twelve: 12 };
+      var cm = n.match(/(\d{1,2})\s*-?\s*cores?\b/i) || n.match(/\b(dual|quad|six|hexa|eight|octa|ten|twelve)\s*-?\s*core/i);
+      if (cm) c = [WORD[String(cm[1]).toLowerCase()] || Number(cm[1]), 0];
+    }
+    if (c) { tags.cores = c[0] + '코어'; if (c[1]) tags.threads = c[1] + '스레드'; }
     return { kind: 'cpu', tags: tags, sort: { code: codeYear, kind: (maker === '인텔' ? 1e6 : 0) + Number((kind.match(/\d/) || [0])[0]) * 10000 + codeYear, cores: c ? c[0] : 0, threads: c ? c[1] : 0 } };
   }
 
@@ -99,6 +141,7 @@
   function classify(name) {
     var n = String(name || '');
     if (NOT_PART.test(n)) return null;
+    if (SYSTEM.test(n) && !CHIP_ONLY.test(n)) return null;
     return gpu(n) || cpu(n);
   }
 
