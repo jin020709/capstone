@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ko" data-theme="green">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>예상 구매비용 계산기 — GlobalPrice</title>
+<meta name="description" content="상품 가격 · 쿠폰 · 배송비 · 관세 · 환율을 반영한 해외직구 예상 구매비용 비교">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Gothic+A1:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="img/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body data-page="calc">
+<div id="site-header"></div>
+<main class="page container">
+  <section id="calc" class="card">
+    <div class="section-head">
+      <div>
+        <h1 class="page-title" style="margin:0">예상 구매비용 계산기</h1>
+        <p class="muted" style="margin:4px 0 0;font-size:14px">상품 가격과 배송비를 넣으면 관세 · 부가세 · 결제 수수료까지 원화로 계산해요.</p>
+      </div>
+      <span class="small muted">세율 · 면세 기준은 관세청 안내 기준, 수수료율은 가정값</span>
+    </div>
+    <div class="calc">
+      <form class="form-grid" id="calcForm" novalidate>
+        <div class="field"><label for="cPrice">상품 가격</label><input id="cPrice" name="price" type="number" min="0" step="0.01" value="250" inputmode="decimal"></div>
+        <div class="field"><label for="cCur">통화</label>
+          <select id="cCur" name="currency"><option value="USD">USD 미국 달러</option><option value="JPY">JPY 일본 엔</option><option value="EUR">EUR 유로</option><option value="GBP">GBP 영국 파운드</option><option value="CNY">CNY 중국 위안</option></select></div>
+        <div class="field"><label for="cShip">배송비 (같은 통화)</label><input id="cShip" name="shipping" type="number" min="0" step="0.01" value="20" inputmode="decimal"></div>
+        <div class="field"><label for="cCoupon">쿠폰 할인 (같은 통화)</label><input id="cCoupon" name="coupon" type="number" min="0" step="0.01" value="0" inputmode="decimal"></div>
+        <div class="field" style="grid-column:1 / -1"><label for="cCat">품목</label>
+          <select id="cCat" name="category">
+            <option value="shoes">의류 · 신발 (관세 13%)</option>
+            <option value="smartphone">스마트폰 · 노트북 (관세 0%)</option>
+            <option value="electronics">기타 전자기기 (관세 8%)</option>
+            <option value="general">일반 잡화 (관세 8%)</option>
+            <option value="books">도서 (관세 0%)</option>
+          </select></div>
+      </form>
+      <div class="calc-result" aria-live="polite" id="calcResult"></div>
+    </div>
+  </section>
+</main>
+<div id="site-footer"></div>
+<script src="js/config.js"></script>
+<script src="js/mock-data.js"></script>
+<script src="js/price.js"></script>
+<script src="js/api.js"></script>
+<script src="js/common.js"></script>
+<script src="js/calc.js"></script>
+</body>
+</html>

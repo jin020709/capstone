@@ -234,7 +234,7 @@ GP.ui = (function () {
       : '<a href="login.html">로그인</a><a href="signup.html">회원가입</a>';
     var nav = [
       ['home', 'index.html', '홈'], ['events', 'index.html#events', '이번 달 직구 행사'],
-      ['search', 'search.html', GP.config.USE_MOCK ? '쿠폰 적용 최저가' : '상품 검색'], ['calc', 'index.html#calc', '예상 구매비용 계산기'],
+      ['search', 'search.html', GP.config.USE_MOCK ? '쿠폰 적용 최저가' : '상품 검색'], ['calc', 'calc.html', '예상 구매비용 계산기'],
       ['mypage', 'mypage.html', GP.config.FEATURES.alerts ? '관심 상품 · 알림' : '관심 상품']
     ].map(function (n) {
       return '<a href="' + n[1] + '"' + (n[0] === active ? ' aria-current="page"' : '') + '>' + n[2] + '</a>';
