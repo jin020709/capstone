@@ -89,7 +89,7 @@ public class ViewFactory {
                 p.status() == PriceStatus.unavailable ? null : d.price(), shipping, shippingNote, d.productUrl(),
                 d.imageUrl(), ev, false, d.shipDays(), deliveryDays, calc, p.total(),
                 p.normal() == null ? null : p.normal().totalAmountKrw(), rate, d.listingTitle(), seller(d.productUrl()),
-                d.color());
+                d.color(), RegionDetector.detect(d.listingTitle(), d.variantName()).name());
     }
 
     /** 색상별 최저 예상 구매비용 (비교 가능한 판매처 기준, 싼 색상부터). 색상이 1개 이하면 빈 목록 */

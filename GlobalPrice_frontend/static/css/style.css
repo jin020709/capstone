@@ -206,6 +206,8 @@ h1.page-title { margin: 0; font-size: 24px; font-weight: 900; }
 .badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--text); }
 .badge-event { background: var(--discount-soft); color: var(--discount); }
 .badge-primary { background: var(--primary-soft); color: var(--primary); }
+/* 상세 판매처 표의 지역판 배지 (국내판 · 미국판 · 해외판) */
+.badge-region { background: transparent; border: 1px solid var(--border); font-weight: 600; vertical-align: middle; }
 
 .chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); border-radius: 999px; padding: 6px 12px; font-size: 13px; background: var(--surface); }
 .chip input { accent-color: var(--primary); }

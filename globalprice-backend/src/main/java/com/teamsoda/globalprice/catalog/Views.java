@@ -33,7 +33,8 @@ public final class Views {
 
     /**
      * 판매처 offer 1건 (= mall_product_variants 1행).
-     * title = 쇼핑몰에 올라온 원래 상품명, seller = 판매자 도메인 (Shopify 처럼 여러 상점이 한 플랫폼에 있을 때)
+     * title = 쇼핑몰에 올라온 원래 상품명, seller = 판매자 도메인 (Shopify 처럼 여러 상점이 한 플랫폼에 있을 때),
+     * region = 상품명으로 판정한 지역판 ({@link RegionDetector.Region}: KR · US · CA · CN · JP · HK · GLOBAL · UNKNOWN)
      */
     public record OfferView(long mallProductId, long mallVariantId, long mallId, String storeId, String storeName,
                             String countryName, String countryCode, String variantName, String stockStatus,
@@ -42,7 +43,7 @@ public final class Views {
                             String shippingNote, String url, String imageUrl, AppliedEventView appliedEvent,
                             boolean taxIncluded, Integer shipDays, List<Integer> deliveryDays, CalcView calc,
                             Long total, Long totalNormal, ExchangeRateView exchangeRate, String title,
-                            String seller, String color) {
+                            String seller, String color, String region) {
     }
 
     /** 검색 · 찜 목록의 상품 1건 */
