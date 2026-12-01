@@ -19,61 +19,82 @@
 <body data-page="home">
 <div id="site-header"></div>
 
-<main class="page container">
+<main class="page container home">
 
-  <section class="home-top">
-    <nav class="card cat-menu" aria-label="카테고리" id="catMenu"></nav>
+  <!-- 상단: 왼쪽 전체 카테고리 · 가운데 배너 + 직구 가이드 · 오른쪽 로그인 + 인기 검색어 (다나와식) -->
+  <section class="hm-top">
+    <nav class="hm-cat" aria-label="전체 카테고리">
+      <div class="hm-cat-hd"><span aria-hidden="true">☰</span> 전체 카테고리</div>
+      <div id="catMenu"></div>
+    </nav>
 
-    <div class="hero">
-      <div style="display:flex;flex-direction:column;gap:14px">
-        <span class="badge" style="align-self:flex-start">11월 직구 시즌</span>
-        <h1>상품 가격 말고,<br>실제로 낼 돈으로 비교하세요</h1>
-        <p>여러 해외 쇼핑몰의 상품 가격에 쿠폰 · 배송비 · 관세 · 결제 수수료와 환율을 반영해 판매처별 예상 구매비용을 한 화면에서 보여드려요.</p>
-        <div class="formula" aria-label="예상 구매비용 계산 방식">
-          <span class="part">상품 가격</span><span>−</span><span class="part">쿠폰</span><span>+</span>
-          <span class="part">배송비</span><span>+</span><span class="part">관세 · 부가세</span><span>+</span>
-          <span class="part">결제 수수료</span><span>=</span><span class="total">예상 구매비용</span>
+    <div class="hm-mid">
+      <div class="hm-ban">
+        <div class="hm-ban-txt">
+          <span class="hm-ey" id="heroMonth">이번 달 직구 시즌</span>
+          <h1>최저가 말고,<br>실제로 낼 돈 최저가</h1>
+          <p>쿠폰 · 배송비 · 관부가세 · 결제 수수료 · 환율까지 반영한 예상 구매비용으로 판매처를 비교해요.</p>
+          <div class="hm-ban-btns">
+            <a class="btn btn-accent" id="heroSearch" href="search.html">행사 상품 최저가 보기</a>
+            <a class="hm-ban-line" href="calc.html">예상 구매비용 계산하기 ›</a>
+          </div>
         </div>
+        <ol class="hm-formula" aria-label="예상 구매비용 계산 방식">
+          <li><span>상품 가격</span></li><li><i>−</i><span>쿠폰 · 행사</span></li><li><i>+</i><span>배송비</span></li>
+          <li><i>+</i><span>관세 · 부가세</span></li><li><i>+</i><span>결제 수수료</span></li><li class="sum"><i>=</i><span>예상 구매비용</span></li>
+        </ol>
       </div>
-      <div style="display:flex;flex-wrap:wrap;gap:10px">
-        <a class="btn btn-accent" id="heroSearch" href="search.html">행사 상품 최저가 보기</a>
-        <a class="btn btn-line" href="calc.html">예상 구매비용 계산하기</a>
+      <div class="hm-guide">
+        <div class="hm-guide-hd">직구 가이드 <span class="mock-only">일정 · 혜택은 예시 데이터</span><span class="live-only">가격은 쇼핑몰 API 실시간 · 환율은 수출입은행 고시</span></div>
+        <a href="calc.html"><i>관세</i>미국 직구 $200 · 그 외 국가 $150까지 면세</a>
+        <a href="calc.html"><i>주의</i>같은 날 여러 건 들어오면 합산해서 과세돼요</a>
+        <a href="search.html?coupon=true" id="guideCoupon"><i>쿠폰</i>쿠폰 · 행사 적용한 최저가로 보기</a>
+        <a href="#events"><i>행사</i>이번 달 쇼핑몰 행사 · 쿠폰 일정</a>
       </div>
-      <span class="note mock-only">행사 일정 · 혜택은 예시이며 각 쇼핑몰 공지 기준으로 갱신됩니다.</span>
-      <span class="note live-only">가격은 쇼핑몰 API 로 실시간 조회하고, 환율은 한국수출입은행 고시 기준으로 계산해요.</span>
     </div>
 
-    <aside class="home-side">
-      <div class="card" id="loginBox"></div>
-      <div class="card">
-        <h2 style="margin:0 0 10px;font-size:15px"><span class="mock-only">실시간 </span>인기 검색어</h2>
-        <ol class="hot-list" id="hotList"></ol>
+    <aside class="hm-side">
+      <div class="hm-box" id="loginBox"></div>
+      <div class="hm-box">
+        <h2><span class="mock-only">실시간 </span>인기 검색어</h2>
+        <ol class="hm-hot" id="hotList"></ol>
       </div>
     </aside>
+  </section>
+
+  <!-- 환율 띠 배너 -->
+  <div class="hm-strip">
+    <div><b>오늘 환율 <em id="stripRate">USD —</em> · 미국 직구 <em>$200</em>까지 면세</b>
+      <span>상품 가격만 보지 말고, 관부가세 · 배송비 · 수수료까지 더한 금액으로 비교하세요</span></div>
+    <a href="calc.html">계산기 열기 ›</a>
+  </div>
+
+  <!-- 카테고리 동그라미 바로가기 (11번가식) -->
+  <nav class="hm-circ" id="catCircles" aria-label="카테고리 바로가기"></nav>
+
+  <!-- 인기 상품: 순위 번호 + 옆으로 넘기기 (G마켓식). 서버가 빈 배열을 주면 인기 검색어 바로가기로 대체 -->
+  <section class="hm-sec" id="popularSection">
+    <div class="hm-head"><h2>지금 제일 많이 찾는 <em>해외직구</em></h2><span class="small muted">쿠폰 · 배송비 · 관부가세 · 수수료 포함 예상 구매비용</span></div>
+    <div class="hm-car">
+      <button type="button" class="hm-arrow l" data-scroll="-1" aria-label="이전 상품">‹</button>
+      <div class="hm-track" id="popularList"><div class="state" role="status">불러오는 중…</div></div>
+      <button type="button" class="hm-arrow r" data-scroll="1" aria-label="다음 상품">›</button>
+    </div>
+  </section>
+
+  <section class="hm-sec hidden" id="keywordSection">
+    <div class="hm-head"><h2>많이 찾는 검색어로 <em>바로 비교</em></h2><a href="search.html">전체 검색 ›</a></div>
+    <div class="hm-kw" id="keywordTiles"></div>
   </section>
 
   <!-- 광고 영역: 구글 애드센스 + 자체 맞춤형 광고 -->
   <div class="ad-slot" data-ad-slot="home-top">구글 애드센스 / 자체 맞춤형 광고 영역 (728×90)</div>
 
-  <section id="events">
-    <div class="section-head">
-      <div>
-        <h2>이번 달 직구 행사 · 쿠폰</h2>
-        <p class="muted" style="margin:4px 0 0;font-size:14px">행사 쿠폰은 상품별 예상 구매비용에 자동으로 반영돼요.</p>
-      </div>
-      <span class="small muted mock-only">일정 · 혜택: 예시 데이터</span>
-    </div>
-    <div class="grid-cards" id="eventList"></div>
+  <!-- 이번 달 행사 · 쿠폰 (기존 기능 그대로: 행사 페이지 이동 · 행사 알림 버튼) -->
+  <section class="hm-sec" id="events">
+    <div class="hm-head"><h2>이번 달 직구 행사 · 쿠폰</h2><span class="small muted">행사 쿠폰은 상품별 예상 구매비용에 자동으로 반영돼요<span class="mock-only"> · 예시 데이터</span></span></div>
+    <div class="hm-ev" id="eventList"></div>
   </section>
-
-  <section id="popularSection">
-    <div class="section-head">
-      <h2>쿠폰 적용 최저가 인기 상품</h2>
-      <span class="small muted">쿠폰 · 배송비 · 관부가세 · 수수료 포함 예상 구매비용</span>
-    </div>
-    <div class="grid-cards" id="popularList"><div class="state" role="status">불러오는 중…</div></div>
-  </section>
-
 
   <div class="ad-slot" data-ad-slot="home-bottom">자체 맞춤형 광고 영역</div>
 </main>

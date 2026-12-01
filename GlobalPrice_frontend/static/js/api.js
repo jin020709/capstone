@@ -181,7 +181,7 @@ GP.api = (function () {
 
     getHome: function () {
       if (!cfg.USE_MOCK) return request('/api/home');
-      var popular = M.products.slice().sort(function (a, b) { return b.popularity - a.popularity; }).slice(0, 4)
+      var popular = M.products.slice().sort(function (a, b) { return b.popularity - a.popularity; }).slice(0, 10)
         .map(function (p) { return summary(p, true); });
       return delay({ categories: M.categories, hotKeywords: M.hotKeywords, events: M.events, popular: popular });
     },
