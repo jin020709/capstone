@@ -114,6 +114,202 @@ GP.mock = {
       offers: [
         { storeId: 'amazon-us', variantName: '256GB', stockStatus: 'IN_STOCK', currency: 'USD', price: 749.00, shipping: 12.00, eventId: 'amz-test', taxIncluded: false, originCountry: 'US', url: 'https://www.amazon.com/s?k=Galaxy+S25' }
       ]
+    },
+    // ---- CPU · 그래픽카드 분류 시연용 (pcparts.js) ----
+    {
+      id: 201, name: 'AMD Ryzen 7 9800X3D', brand: 'AMD', model: '[MODEL-NO]', category: 'electronics', categoryName: 'CPU',
+      spec: '', description: '[예시] CPU · 그래픽카드 분류 시연용 데이터예요. 가격은 실제와 달라요.', rating: null, reviewCount: null, popularity: 90, lowIn30d: false,
+      offers: [
+        { storeId: 'amazon-us', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 479.00, shipping: 25.00, taxIncluded: false, originCountry: 'US', url: 'https://www.amazon.com/s?k=AMD+Ryzen+7+9800X3D' },
+        { storeId: 'ebay', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 459.84, shipping: 30.00, taxIncluded: false, originCountry: 'US', url: 'https://www.ebay.com/sch/i.html?_nkw=AMD+Ryzen+7+9800X3D' }
+      ]
+    },
+    {
+      id: 202, name: 'AMD Ryzen 9 9950X3D', brand: 'AMD', model: '[MODEL-NO]', category: 'electronics', categoryName: 'CPU',
+      spec: '', description: '[예시] CPU · 그래픽카드 분류 시연용 데이터예요. 가격은 실제와 달라요.', rating: null, reviewCount: null, popularity: 88, lowIn30d: false,
+      offers: [
+        { storeId: 'amazon-us', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 699.00, shipping: 25.00, taxIncluded: false, originCountry: 'US', url: 'https://www.amazon.com/s?k=AMD+Ryzen+9+9950X3D' },
+        { storeId: 'ebay', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 671.04, shipping: 30.00, taxIncluded: false, originCountry: 'US', url: 'https://www.ebay.com/sch/i.html?_nkw=AMD+Ryzen+9+9950X3D' },
+        { storeId: 'aliexpress', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 643.08, shipping: 12.00, originCountry: 'CN', url: 'https://www.aliexpress.com/w/wholesale-AMD-Ryzen-9-9950X3D.html' }
+      ]
+    },
+    {
+      id: 203, name: 'AMD Ryzen 5 9600X', brand: 'AMD', model: '[MODEL-NO]', category: 'electronics', categoryName: 'CPU',
+      spec: '', description: '[예시] CPU · 그래픽카드 분류 시연용 데이터예요. 가격은 실제와 달라요.', rating: null, reviewCount: null, popularity: 86, lowIn30d: false,
+      offers: [
+        { storeId: 'amazon-us', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 229.00, shipping: 25.00, taxIncluded: false, originCountry: 'US', url: 'https://www.amazon.com/s?k=AMD+Ryzen+5+9600X' },
+        { storeId: 'ebay', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 219.84, shipping: 30.00, taxIncluded: false, originCountry: 'US', url: 'https://www.ebay.com/sch/i.html?_nkw=AMD+Ryzen+5+9600X' }
+      ]
+    },
+    {
+      id: 204, name: 'AMD Ryzen 7 7800X3D', brand: 'AMD', model: '[MODEL-NO]', category: 'electronics', categoryName: 'CPU',
+      spec: '', description: '[예시] CPU · 그래픽카드 분류 시연용 데이터예요. 가격은 실제와 달라요.', rating: null, reviewCount: null, popularity: 84, lowIn30d: false,
+      offers: [
+        { storeId: 'amazon-us', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 389.00, shipping: 25.00, taxIncluded: false, originCountry: 'US', url: 'https://www.amazon.com/s?k=AMD+Ryzen+7+7800X3D' },
+        { storeId: 'ebay', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 373.44, shipping: 30.00, taxIncluded: false, originCountry: 'US', url: 'https://www.ebay.com/sch/i.html?_nkw=AMD+Ryzen+7+7800X3D' },
+        { storeId: 'aliexpress', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 357.88, shipping: 12.00, originCountry: 'CN', url: 'https://www.aliexpress.com/w/wholesale-AMD-Ryzen-7-7800X3D.html' }
+      ]
+    },
+    {
+      id: 205, name: 'AMD Ryzen 5 7500F', brand: 'AMD', model: '[MODEL-NO]', category: 'electronics', categoryName: 'CPU',
+      spec: '', description: '[예시] CPU · 그래픽카드 분류 시연용 데이터예요. 가격은 실제와 달라요.', rating: null, reviewCount: null, popularity: 82, lowIn30d: false,
+      offers: [
+        { storeId: 'amazon-us', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 139.00, shipping: 25.00, taxIncluded: false, originCountry: 'US', url: 'https://www.amazon.com/s?k=AMD+Ryzen+5+7500F' },
+        { storeId: 'ebay', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 133.44, shipping: 30.00, taxIncluded: false, originCountry: 'US', url: 'https://www.ebay.com/sch/i.html?_nkw=AMD+Ryzen+5+7500F' }
+      ]
+    },
+    {
+      id: 206, name: 'AMD Ryzen 7 5700X3D', brand: 'AMD', model: '[MODEL-NO]', category: 'electronics', categoryName: 'CPU',
+      spec: '', description: '[예시] CPU · 그래픽카드 분류 시연용 데이터예요. 가격은 실제와 달라요.', rating: null, reviewCount: null, popularity: 80, lowIn30d: false,
+      offers: [
+        { storeId: 'amazon-us', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 199.00, shipping: 25.00, taxIncluded: false, originCountry: 'US', url: 'https://www.amazon.com/s?k=AMD+Ryzen+7+5700X3D' },
+        { storeId: 'ebay', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 191.04, shipping: 30.00, taxIncluded: false, originCountry: 'US', url: 'https://www.ebay.com/sch/i.html?_nkw=AMD+Ryzen+7+5700X3D' },
+        { storeId: 'aliexpress', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 183.08, shipping: 12.00, originCountry: 'CN', url: 'https://www.aliexpress.com/w/wholesale-AMD-Ryzen-7-5700X3D.html' }
+      ]
+    },
+    {
+      id: 207, name: 'Intel Core Ultra 7 265K', brand: 'Intel', model: '[MODEL-NO]', category: 'electronics', categoryName: 'CPU',
+      spec: '', description: '[예시] CPU · 그래픽카드 분류 시연용 데이터예요. 가격은 실제와 달라요.', rating: null, reviewCount: null, popularity: 78, lowIn30d: false,
+      offers: [
+        { storeId: 'amazon-us', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 299.00, shipping: 25.00, taxIncluded: false, originCountry: 'US', url: 'https://www.amazon.com/s?k=Intel+Core+Ultra+7+265K' },
+        { storeId: 'ebay', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 287.04, shipping: 30.00, taxIncluded: false, originCountry: 'US', url: 'https://www.ebay.com/sch/i.html?_nkw=Intel+Core+Ultra+7+265K' }
+      ]
+    },
+    {
+      id: 208, name: 'Intel Core Ultra 9 285K', brand: 'Intel', model: '[MODEL-NO]', category: 'electronics', categoryName: 'CPU',
+      spec: '', description: '[예시] CPU · 그래픽카드 분류 시연용 데이터예요. 가격은 실제와 달라요.', rating: null, reviewCount: null, popularity: 76, lowIn30d: false,
+      offers: [
+        { storeId: 'amazon-us', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 589.00, shipping: 25.00, taxIncluded: false, originCountry: 'US', url: 'https://www.amazon.com/s?k=Intel+Core+Ultra+9+285K' },
+        { storeId: 'ebay', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 565.44, shipping: 30.00, taxIncluded: false, originCountry: 'US', url: 'https://www.ebay.com/sch/i.html?_nkw=Intel+Core+Ultra+9+285K' },
+        { storeId: 'aliexpress', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 541.88, shipping: 12.00, originCountry: 'CN', url: 'https://www.aliexpress.com/w/wholesale-Intel-Core-Ultra-9-285K.html' }
+      ]
+    },
+    {
+      id: 209, name: 'Intel Core Ultra 5 245K', brand: 'Intel', model: '[MODEL-NO]', category: 'electronics', categoryName: 'CPU',
+      spec: '', description: '[예시] CPU · 그래픽카드 분류 시연용 데이터예요. 가격은 실제와 달라요.', rating: null, reviewCount: null, popularity: 74, lowIn30d: false,
+      offers: [
+        { storeId: 'amazon-us', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 229.00, shipping: 25.00, taxIncluded: false, originCountry: 'US', url: 'https://www.amazon.com/s?k=Intel+Core+Ultra+5+245K' },
+        { storeId: 'ebay', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 219.84, shipping: 30.00, taxIncluded: false, originCountry: 'US', url: 'https://www.ebay.com/sch/i.html?_nkw=Intel+Core+Ultra+5+245K' }
+      ]
+    },
+    {
+      id: 210, name: 'Intel Core i5-14600K', brand: 'Intel', model: '[MODEL-NO]', category: 'electronics', categoryName: 'CPU',
+      spec: '', description: '[예시] CPU · 그래픽카드 분류 시연용 데이터예요. 가격은 실제와 달라요.', rating: null, reviewCount: null, popularity: 72, lowIn30d: false,
+      offers: [
+        { storeId: 'amazon-us', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 249.00, shipping: 25.00, taxIncluded: false, originCountry: 'US', url: 'https://www.amazon.com/s?k=Intel+Core+i5-14600K' },
+        { storeId: 'ebay', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 239.04, shipping: 30.00, taxIncluded: false, originCountry: 'US', url: 'https://www.ebay.com/sch/i.html?_nkw=Intel+Core+i5-14600K' },
+        { storeId: 'aliexpress', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 229.08, shipping: 12.00, originCountry: 'CN', url: 'https://www.aliexpress.com/w/wholesale-Intel-Core-i5-14600K.html' }
+      ]
+    },
+    {
+      id: 211, name: 'Intel Core i7-14700K', brand: 'Intel', model: '[MODEL-NO]', category: 'electronics', categoryName: 'CPU',
+      spec: '', description: '[예시] CPU · 그래픽카드 분류 시연용 데이터예요. 가격은 실제와 달라요.', rating: null, reviewCount: null, popularity: 70, lowIn30d: false,
+      offers: [
+        { storeId: 'amazon-us', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 329.00, shipping: 25.00, taxIncluded: false, originCountry: 'US', url: 'https://www.amazon.com/s?k=Intel+Core+i7-14700K' },
+        { storeId: 'ebay', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 315.84, shipping: 30.00, taxIncluded: false, originCountry: 'US', url: 'https://www.ebay.com/sch/i.html?_nkw=Intel+Core+i7-14700K' }
+      ]
+    },
+    {
+      id: 212, name: 'Intel Core i5-12400F', brand: 'Intel', model: '[MODEL-NO]', category: 'electronics', categoryName: 'CPU',
+      spec: '', description: '[예시] CPU · 그래픽카드 분류 시연용 데이터예요. 가격은 실제와 달라요.', rating: null, reviewCount: null, popularity: 68, lowIn30d: false,
+      offers: [
+        { storeId: 'amazon-us', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 119.00, shipping: 25.00, taxIncluded: false, originCountry: 'US', url: 'https://www.amazon.com/s?k=Intel+Core+i5-12400F' },
+        { storeId: 'ebay', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 114.24, shipping: 30.00, taxIncluded: false, originCountry: 'US', url: 'https://www.ebay.com/sch/i.html?_nkw=Intel+Core+i5-12400F' },
+        { storeId: 'aliexpress', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 109.48, shipping: 12.00, originCountry: 'CN', url: 'https://www.aliexpress.com/w/wholesale-Intel-Core-i5-12400F.html' }
+      ]
+    },
+    {
+      id: 213, name: 'ASUS TUF GeForce RTX 5090 32GB', brand: 'ASUS', model: '[MODEL-NO]', category: 'electronics', categoryName: '그래픽카드',
+      spec: '', description: '[예시] CPU · 그래픽카드 분류 시연용 데이터예요. 가격은 실제와 달라요.', rating: null, reviewCount: null, popularity: 66, lowIn30d: false,
+      offers: [
+        { storeId: 'amazon-us', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 2399.00, shipping: 25.00, taxIncluded: false, originCountry: 'US', url: 'https://www.amazon.com/s?k=ASUS+TUF+GeForce+RTX+5090+32GB' },
+        { storeId: 'ebay', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 2303.04, shipping: 30.00, taxIncluded: false, originCountry: 'US', url: 'https://www.ebay.com/sch/i.html?_nkw=ASUS+TUF+GeForce+RTX+5090+32GB' }
+      ]
+    },
+    {
+      id: 214, name: 'MSI GeForce RTX 5080 Gaming Trio 16GB', brand: 'MSI', model: '[MODEL-NO]', category: 'electronics', categoryName: '그래픽카드',
+      spec: '', description: '[예시] CPU · 그래픽카드 분류 시연용 데이터예요. 가격은 실제와 달라요.', rating: null, reviewCount: null, popularity: 64, lowIn30d: false,
+      offers: [
+        { storeId: 'amazon-us', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 1199.00, shipping: 25.00, taxIncluded: false, originCountry: 'US', url: 'https://www.amazon.com/s?k=MSI+GeForce+RTX+5080+Gaming+Trio+16GB' },
+        { storeId: 'ebay', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 1151.04, shipping: 30.00, taxIncluded: false, originCountry: 'US', url: 'https://www.ebay.com/sch/i.html?_nkw=MSI+GeForce+RTX+5080+Gaming+Trio+16GB' },
+        { storeId: 'aliexpress', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 1103.08, shipping: 12.00, originCountry: 'CN', url: 'https://www.aliexpress.com/w/wholesale-MSI-GeForce-RTX-5080-Gaming-Trio-16GB.html' }
+      ]
+    },
+    {
+      id: 215, name: 'GIGABYTE GeForce RTX 5070 Ti Windforce 16GB', brand: 'GIGABYTE', model: '[MODEL-NO]', category: 'electronics', categoryName: '그래픽카드',
+      spec: '', description: '[예시] CPU · 그래픽카드 분류 시연용 데이터예요. 가격은 실제와 달라요.', rating: null, reviewCount: null, popularity: 62, lowIn30d: false,
+      offers: [
+        { storeId: 'amazon-us', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 799.00, shipping: 25.00, taxIncluded: false, originCountry: 'US', url: 'https://www.amazon.com/s?k=GIGABYTE+GeForce+RTX+5070+Ti+Windforce+16GB' },
+        { storeId: 'ebay', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 767.04, shipping: 30.00, taxIncluded: false, originCountry: 'US', url: 'https://www.ebay.com/sch/i.html?_nkw=GIGABYTE+GeForce+RTX+5070+Ti+Windforce+16GB' }
+      ]
+    },
+    {
+      id: 216, name: 'ZOTAC GeForce RTX 5070 Twin Edge 12GB', brand: 'ZOTAC', model: '[MODEL-NO]', category: 'electronics', categoryName: '그래픽카드',
+      spec: '', description: '[예시] CPU · 그래픽카드 분류 시연용 데이터예요. 가격은 실제와 달라요.', rating: null, reviewCount: null, popularity: 60, lowIn30d: false,
+      offers: [
+        { storeId: 'amazon-us', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 579.00, shipping: 25.00, taxIncluded: false, originCountry: 'US', url: 'https://www.amazon.com/s?k=ZOTAC+GeForce+RTX+5070+Twin+Edge+12GB' },
+        { storeId: 'ebay', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 555.84, shipping: 30.00, taxIncluded: false, originCountry: 'US', url: 'https://www.ebay.com/sch/i.html?_nkw=ZOTAC+GeForce+RTX+5070+Twin+Edge+12GB' },
+        { storeId: 'aliexpress', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 532.68, shipping: 12.00, originCountry: 'CN', url: 'https://www.aliexpress.com/w/wholesale-ZOTAC-GeForce-RTX-5070-Twin-Edge-12GB.html' }
+      ]
+    },
+    {
+      id: 217, name: 'MSI GeForce RTX 5060 Ti Ventus 16GB', brand: 'MSI', model: '[MODEL-NO]', category: 'electronics', categoryName: '그래픽카드',
+      spec: '', description: '[예시] CPU · 그래픽카드 분류 시연용 데이터예요. 가격은 실제와 달라요.', rating: null, reviewCount: null, popularity: 58, lowIn30d: false,
+      offers: [
+        { storeId: 'amazon-us', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 459.00, shipping: 25.00, taxIncluded: false, originCountry: 'US', url: 'https://www.amazon.com/s?k=MSI+GeForce+RTX+5060+Ti+Ventus+16GB' },
+        { storeId: 'ebay', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 440.64, shipping: 30.00, taxIncluded: false, originCountry: 'US', url: 'https://www.ebay.com/sch/i.html?_nkw=MSI+GeForce+RTX+5060+Ti+Ventus+16GB' }
+      ]
+    },
+    {
+      id: 218, name: 'ASUS Dual GeForce RTX 4060 8GB', brand: 'ASUS', model: '[MODEL-NO]', category: 'electronics', categoryName: '그래픽카드',
+      spec: '', description: '[예시] CPU · 그래픽카드 분류 시연용 데이터예요. 가격은 실제와 달라요.', rating: null, reviewCount: null, popularity: 56, lowIn30d: false,
+      offers: [
+        { storeId: 'amazon-us', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 299.00, shipping: 25.00, taxIncluded: false, originCountry: 'US', url: 'https://www.amazon.com/s?k=ASUS+Dual+GeForce+RTX+4060+8GB' },
+        { storeId: 'ebay', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 287.04, shipping: 30.00, taxIncluded: false, originCountry: 'US', url: 'https://www.ebay.com/sch/i.html?_nkw=ASUS+Dual+GeForce+RTX+4060+8GB' },
+        { storeId: 'aliexpress', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 275.08, shipping: 12.00, originCountry: 'CN', url: 'https://www.aliexpress.com/w/wholesale-ASUS-Dual-GeForce-RTX-4060-8GB.html' }
+      ]
+    },
+    {
+      id: 219, name: 'SAPPHIRE PULSE Radeon RX 9070 XT 16GB', brand: 'SAPPHIRE', model: '[MODEL-NO]', category: 'electronics', categoryName: '그래픽카드',
+      spec: '', description: '[예시] CPU · 그래픽카드 분류 시연용 데이터예요. 가격은 실제와 달라요.', rating: null, reviewCount: null, popularity: 54, lowIn30d: false,
+      offers: [
+        { storeId: 'amazon-us', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 699.00, shipping: 25.00, taxIncluded: false, originCountry: 'US', url: 'https://www.amazon.com/s?k=SAPPHIRE+PULSE+Radeon+RX+9070+XT+16GB' },
+        { storeId: 'ebay', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 671.04, shipping: 30.00, taxIncluded: false, originCountry: 'US', url: 'https://www.ebay.com/sch/i.html?_nkw=SAPPHIRE+PULSE+Radeon+RX+9070+XT+16GB' }
+      ]
+    },
+    {
+      id: 220, name: 'PowerColor Radeon RX 9070 16GB', brand: 'PowerColor', model: '[MODEL-NO]', category: 'electronics', categoryName: '그래픽카드',
+      spec: '', description: '[예시] CPU · 그래픽카드 분류 시연용 데이터예요. 가격은 실제와 달라요.', rating: null, reviewCount: null, popularity: 52, lowIn30d: false,
+      offers: [
+        { storeId: 'amazon-us', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 599.00, shipping: 25.00, taxIncluded: false, originCountry: 'US', url: 'https://www.amazon.com/s?k=PowerColor+Radeon+RX+9070+16GB' },
+        { storeId: 'ebay', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 575.04, shipping: 30.00, taxIncluded: false, originCountry: 'US', url: 'https://www.ebay.com/sch/i.html?_nkw=PowerColor+Radeon+RX+9070+16GB' },
+        { storeId: 'aliexpress', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 551.08, shipping: 12.00, originCountry: 'CN', url: 'https://www.aliexpress.com/w/wholesale-PowerColor-Radeon-RX-9070-16GB.html' }
+      ]
+    },
+    {
+      id: 221, name: 'XFX Radeon RX 7800 XT 16GB', brand: 'XFX', model: '[MODEL-NO]', category: 'electronics', categoryName: '그래픽카드',
+      spec: '', description: '[예시] CPU · 그래픽카드 분류 시연용 데이터예요. 가격은 실제와 달라요.', rating: null, reviewCount: null, popularity: 50, lowIn30d: false,
+      offers: [
+        { storeId: 'amazon-us', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 479.00, shipping: 25.00, taxIncluded: false, originCountry: 'US', url: 'https://www.amazon.com/s?k=XFX+Radeon+RX+7800+XT+16GB' },
+        { storeId: 'ebay', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 459.84, shipping: 30.00, taxIncluded: false, originCountry: 'US', url: 'https://www.ebay.com/sch/i.html?_nkw=XFX+Radeon+RX+7800+XT+16GB' }
+      ]
+    },
+    {
+      id: 222, name: 'ASRock Radeon RX 7600 8GB', brand: 'ASRock', model: '[MODEL-NO]', category: 'electronics', categoryName: '그래픽카드',
+      spec: '', description: '[예시] CPU · 그래픽카드 분류 시연용 데이터예요. 가격은 실제와 달라요.', rating: null, reviewCount: null, popularity: 48, lowIn30d: false,
+      offers: [
+        { storeId: 'amazon-us', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 259.00, shipping: 25.00, taxIncluded: false, originCountry: 'US', url: 'https://www.amazon.com/s?k=ASRock+Radeon+RX+7600+8GB' },
+        { storeId: 'ebay', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 248.64, shipping: 30.00, taxIncluded: false, originCountry: 'US', url: 'https://www.ebay.com/sch/i.html?_nkw=ASRock+Radeon+RX+7600+8GB' },
+        { storeId: 'aliexpress', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 238.28, shipping: 12.00, originCountry: 'CN', url: 'https://www.aliexpress.com/w/wholesale-ASRock-Radeon-RX-7600-8GB.html' }
+      ]
+    },
+    {
+      id: 223, name: 'Intel Arc B580 12GB', brand: 'Intel', model: '[MODEL-NO]', category: 'electronics', categoryName: '그래픽카드',
+      spec: '', description: '[예시] CPU · 그래픽카드 분류 시연용 데이터예요. 가격은 실제와 달라요.', rating: null, reviewCount: null, popularity: 46, lowIn30d: false,
+      offers: [
+        { storeId: 'amazon-us', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 269.00, shipping: 25.00, taxIncluded: false, originCountry: 'US', url: 'https://www.amazon.com/s?k=Intel+Arc+B580+12GB' },
+        { storeId: 'ebay', variantName: '', stockStatus: 'IN_STOCK', currency: 'USD', price: 258.24, shipping: 30.00, taxIncluded: false, originCountry: 'US', url: 'https://www.ebay.com/sch/i.html?_nkw=Intel+Arc+B580+12GB' }
+      ]
     }
   ]
 };

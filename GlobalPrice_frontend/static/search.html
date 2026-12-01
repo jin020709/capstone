@@ -7,6 +7,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Gothic+A1:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="img/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body data-page="search">
@@ -72,6 +75,8 @@
       <p class="status-note hidden" id="sourceNote" role="status"></p>
       <!-- 다나와식 상단 체크표: 검색 결과에 있는 제조사 · 모델 · 용량 · 색상만 자동으로 뜸 -->
       <div class="card facet-box hidden" id="facetBox" aria-label="상품 조건 선택"></div>
+      <!-- CPU · 그래픽카드 분류 태그 (pcparts.js): 제조사 · 세대 · 등급 -->
+      <div class="card facet-box part-box hidden" id="partBox" aria-label="CPU · 그래픽카드 분류"></div>
       <div id="resultList" aria-live="polite"></div>
       <nav class="pager hidden" id="pager" aria-label="검색 결과 페이지"></nav>
       <p class="notice">* <span class="mock-only">예시 데이터. </span>가격은 쿠폰 · 배송비 · 관부가세(추정) · 해외결제 수수료를 반영한 원화 예상 구매비용이며, 쿠폰은 쇼핑몰 · 회원 조건에 따라 달라질 수 있어요. 판매처 순위는 광고와 무관해요.</p>
@@ -86,6 +91,7 @@
 <script src="js/price.js"></script>
 <script src="js/api.js"></script>
 <script src="js/common.js"></script>
+<script src="js/pcparts.js"></script>
 <script src="js/search.js"></script>
 </body>
 </html>
