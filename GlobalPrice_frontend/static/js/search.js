@@ -7,8 +7,8 @@
   var FACETS = [['brands', '제조사'], ['models', '주요 모델'], ['storages', '용량'], ['colors', '색상']];
   var reqId = 0;
   // CPU · 그래픽카드 분류 태그 (pcparts.js). 상품명으로 화면에서 판정 → 지금 받은 결과 안에서만 거름
-  var PART_KEYS = ['maker', 'gen', 'tier', 'chip'];
-  var parts = { maker: [], gen: [], tier: [], chip: [] };
+  var PART_KEYS = ['maker', 'code', 'kind', 'socket', 'cores', 'threads', 'chipMaker', 'series', 'chip', 'memory'];
+  var parts = {}; PART_KEYS.forEach(function (k) { parts[k] = []; });
   var lastItems = [], lastResp = null;
   var SORTS = cfg.USE_MOCK ? ['total', 'popular', 'rating', 'discount'] : ['total', 'discount']; // 인기 · 평점순은 1차 미지원
 
@@ -202,32 +202,38 @@
   }
   function partMatch(it, kind, skip) {
     var p = it._part;
-    if (!p || p.kind !== kind) return !PART_KEYS.some(function (k) { return parts[k].length; }); // 태그 고르면 분류 안 되는 상품은 숨김
+    if (!p || p.kind !== kind) return !PART_KEYS.some(function (k) { return parts[k].length; }); // 조건 고르면 분류 안 되는 상품은 숨김
     return PART_KEYS.every(function (k) { return k === skip || !parts[k].length || parts[k].indexOf(p.tags[k]) > -1; });
   }
+  // 다나와 상세검색처럼: 왼쪽 회색 이름 칸 + 체크박스 옵션, 옵션이 많으면 "더보기"
+  var partOpen = {};
   function renderParts(items, kind) {
     var box = U.$('#partBox');
     if (!kind) { box.classList.add('hidden'); box.innerHTML = ''; return; }
-    var rows = GP.parts.ROWS[kind];
     var any = PART_KEYS.some(function (k) { return parts[k].length; });
-    box.innerHTML = '<div class="part-head"><b>' + (kind === 'cpu' ? 'CPU' : '그래픽카드') + ' 분류</b><span class="small muted">상품명 기준 자동 분류 · 이 페이지 결과 안에서 골라 보여줘요</span></div>' +
-      rows.map(function (r) {
-        var key = r[0], cnt = {}, order = {};
-        // 개수는 "다른 줄 선택은 적용, 이 줄 선택은 무시" 기준 (다나와 방식)
-        items.forEach(function (it) {
-          if (!it._part || it._part.kind !== kind || !partMatch(it, kind, key)) return;
-          var v = it._part.tags[key]; cnt[v] = (cnt[v] || 0) + 1;
-          var mk = ['NVIDIA', 'AMD', 'Intel'].indexOf(it._part.tags.maker);
-          order[v] = key === 'maker' ? 0 : mk * 1000 - (key === 'gen' ? it._part.sort.gen : it._part.sort.tier);
-        });
-        parts[key].forEach(function (v) { if (!(v in cnt)) { cnt[v] = 0; order[v] = 0; } });
-        var vals = Object.keys(cnt).sort(function (a, b) { return order[a] - order[b] || a.localeCompare(b); });
-        if (!vals.length) return '';
-        return '<div class="facet-row"><b class="facet-name">' + r[1] + '</b><div class="facet-opts">' + vals.map(function (v) {
-          var on = parts[key].indexOf(v) > -1;
-          return '<button type="button" class="part-tag' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-part="' + key + '" data-val="' + U.esc(v) + '">' + U.esc(v) + ' <span class="facet-n">' + cnt[v] + '</span></button>';
-        }).join('') + '</div></div>';
-      }).join('') + (any ? '<div class="facet-foot"><button type="button" class="btn btn-line btn-sm" id="partClear">분류 선택 초기화</button></div>' : '');
+    var rows = GP.parts.ROWS[kind].map(function (r) {
+      var key = r[0], sk = r[2], cnt = {}, order = {};
+      // 개수: 다른 줄에서 고른 건 적용, 이 줄에서 고른 건 무시 (다나와 방식)
+      items.forEach(function (it) {
+        var p = it._part;
+        if (!p || p.kind !== kind || p.tags[key] == null || !partMatch(it, kind, key)) return;
+        var v = p.tags[key]; cnt[v] = (cnt[v] || 0) + 1;
+        order[v] = sk ? -p.sort[sk] : 0;
+      });
+      parts[key].forEach(function (v) { if (!(v in cnt)) { cnt[v] = 0; order[v] = 0; } });
+      var vals = Object.keys(cnt).sort(function (a, b) { return order[a] - order[b] || a.localeCompare(b, 'ko'); });
+      if (!vals.length) return '';
+      var LIMIT = 8, open = partOpen[key], more = vals.length > LIMIT;
+      return '<div class="dn-row"><div class="dn-name">' + r[1] + '</div><div class="dn-opts">' + vals.map(function (v, i) {
+        var on = parts[key].indexOf(v) > -1;
+        return '<label class="dn-opt' + (more && !open && i >= LIMIT && !on ? ' hidden' : '') + '"><input type="checkbox" data-part="' + key + '" value="' + U.esc(v) + '"' + (on ? ' checked' : '') + '>' +
+          '<span>' + U.esc(v) + '</span><em>' + cnt[v] + '</em></label>';
+      }).join('') + '</div>' + (more ? '<button type="button" class="dn-more" data-more="' + key + '">' + (open ? '접기 ▲' : '더보기 ▼') + '</button>' : '') + '</div>';
+    }).join('');
+    var picked = [];
+    PART_KEYS.forEach(function (k) { parts[k].forEach(function (v) { picked.push('<button type="button" class="dn-chip" data-unpick="' + k + '" data-val="' + U.esc(v) + '">' + U.esc(v) + ' ✕</button>'); }); });
+    box.innerHTML = '<div class="dn-title"><b>상세검색</b><span>' + (kind === 'cpu' ? 'CPU' : '그래픽카드') + ' · 상품명 기준 자동 분류, 이 페이지 결과 안에서 골라 보여줘요</span></div>' + rows +
+      (any ? '<div class="dn-picked"><span class="dn-picked-label">선택한 조건</span>' + picked.join('') + '<button type="button" class="dn-reset" id="partClear">초기화</button></div>' : '');
     box.classList.remove('hidden');
   }
   function paintResults() {
@@ -314,13 +320,19 @@
       state[key] = arr;
       refresh();
     });
+    U.$('#partBox').addEventListener('change', function (e) {
+      var t = e.target, k = t.getAttribute('data-part');
+      if (!k) return;
+      parts[k] = parts[k].filter(function (x) { return x !== t.value; });
+      if (t.checked) parts[k].push(t.value);
+      writeURL(); paintResults();
+    });
     U.$('#partBox').addEventListener('click', function (e) {
       if (e.target.id === 'partClear') { PART_KEYS.forEach(function (k) { parts[k] = []; }); writeURL(); paintResults(); return; }
-      var b = e.target.closest('[data-part]');
-      if (!b) return;
-      var k = b.dataset.part, v = b.dataset.val, arr = parts[k].filter(function (x) { return x !== v; });
-      if (arr.length === parts[k].length) arr.push(v);
-      parts[k] = arr; writeURL(); paintResults();
+      var m = e.target.closest('[data-more]');
+      if (m) { partOpen[m.dataset.more] = !partOpen[m.dataset.more]; paintResults(); return; }
+      var u = e.target.closest('[data-unpick]');
+      if (u) { var k = u.dataset.unpick; parts[k] = parts[k].filter(function (x) { return x !== u.dataset.val; }); writeURL(); paintResults(); }
     });
     U.$('#facetBox').addEventListener('click', function (e) {
       if (e.target.id !== 'facetClear') return;
