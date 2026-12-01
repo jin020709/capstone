@@ -108,6 +108,10 @@ public class QueryNormalizer {
         if (n.length() > MAX_LENGTH) {
             throw new BusinessException(ErrorCode.INVALID_INPUT, "검색어는 50자 이내로 입력해 주세요.");
         }
+        // 기호만 있는 검색어($@#$#)는 쇼핑몰을 부르지 않고 막는다. SM-S938B · S25+ · AT&T 는 글자가 있어 통과
+        if (n.codePoints().noneMatch(Character::isLetterOrDigit)) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, "검색어에 글자나 숫자를 넣어 주세요.");
+        }
         Map<String, String> aliases = aliases();
         List<String> out = new ArrayList<>();
         for (String word : n.split(" ")) out.add(translate(word, aliases));

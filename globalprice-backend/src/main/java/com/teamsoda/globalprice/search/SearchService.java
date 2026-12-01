@@ -140,8 +140,10 @@ public class SearchService {
             }
         }
 
-        // 4. 묶기 → 이상 가격 → 필터 → 정렬
+        // 4. 묶기 → 이상 가격 → 필터(검색어 단어가 상품명에 하나도 없으면 뺌, 영어로 바꾼 검색어 기준) → 정렬
+        List<String> qTokens = SearchRanker.tokens(query.sourceQuery());
         List<ProductGroup> unsorted = outliers.judge(grouper.group(priced), ctx).stream()
+                .filter(g -> SearchRanker.mentionsQuery(qTokens, g.productName()))
                 .map(g -> filterOffers(g, req))
                 .filter(g -> !g.offers().isEmpty())
                 .filter(g -> priceInRange(g, req))

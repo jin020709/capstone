@@ -100,7 +100,7 @@ final class SearchRanker {
      * </ul>
      */
     static double textScore(List<String> qTokens, String name) {
-        if (qTokens.isEmpty()) return 1.0;
+        if (qTokens.isEmpty()) return 0.0;   // 비교할 단어가 없으면 맞는다고 볼 근거도 없음
         Set<String> nSet = new HashSet<>(tokens(name));
         Set<String> qSet = new HashSet<>(qTokens);
         long matched = qSet.stream().filter(nSet::contains).count();
@@ -114,7 +114,26 @@ final class SearchRanker {
         return Math.max(0, Math.min(1, s));
     }
 
-    /** 소문자 · 글자와 숫자 사이를 띄움 (fold7 → fold 7, 17e → 17 e, s25 → s 25) · 기호로 나눔 */
+    /**
+     * 검색어 단어가 상품명에 하나라도 있는지 (하나도 없으면 결과에서 뺌). qTokens 는 영어로 바꾼 검색어의 단어.
+     * 번역이 안 돼 한글로 남은 단어는 한글이 없는 상품명과는 비교하지 않는다 (번역이 늦을 때 결과가 0건이 되지 않게).
+     * 그렇게 빼고 나서 비교할 단어가 남지 않으면 판단할 수 없으니 남긴다. 검색어 단어가 처음부터 0개면 뺀다.
+     */
+    static boolean mentionsQuery(List<String> qTokens, String name) {
+        if (qTokens.isEmpty()) return false;
+        List<String> nTokens = tokens(name);
+        boolean nameHasHangul = nTokens.stream().anyMatch(SearchRanker::hasHangul);
+        List<String> usable = nameHasHangul ? qTokens : qTokens.stream().filter(t -> !hasHangul(t)).toList();
+        if (usable.isEmpty()) return true;
+        Set<String> nSet = new HashSet<>(nTokens);
+        return usable.stream().anyMatch(nSet::contains);
+    }
+
+    private static boolean hasHangul(String s) {
+        return s.codePoints().anyMatch(c -> Character.UnicodeScript.of(c) == Character.UnicodeScript.HANGUL);
+    }
+
+    /** 소문자 · 글자와 숫자 사이를 띄움 (fold7 → fold 7, 17e → 17 e, s25 → s 25) · 글자 · 숫자가 아닌 기호로 나눔 */
     static List<String> tokens(String s) {
         if (s == null) return List.of();
         String t = s.toLowerCase(Locale.ROOT)
@@ -123,7 +142,7 @@ final class SearchRanker {
                 .replaceAll("(\\d)([a-z])", "$1 $2")
                 .replaceAll("(\\d+) (gb|tb)\\b", "$1$2");
         List<String> out = new ArrayList<>();
-        for (String w : t.split("[^a-z0-9가-힣]+")) if (!w.isEmpty()) out.add(w);
+        for (String w : t.split("[^\\p{L}\\p{N}]+")) if (!w.isEmpty()) out.add(w);
         return out;
     }
 
