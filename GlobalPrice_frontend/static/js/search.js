@@ -6,6 +6,10 @@
     brands: [], models: [], storages: [], colors: [] };
   var FACETS = [['brands', '제조사'], ['models', '주요 모델'], ['storages', '용량'], ['colors', '색상']];
   var reqId = 0;
+  // CPU · 그래픽카드 분류 태그 (pcparts.js). 상품명으로 화면에서 판정 → 지금 받은 결과 안에서만 거름
+  var PART_KEYS = ['maker', 'gen', 'tier', 'chip'];
+  var parts = { maker: [], gen: [], tier: [], chip: [] };
+  var lastItems = [], lastResp = null;
   var SORTS = cfg.USE_MOCK ? ['total', 'popular', 'rating', 'discount'] : ['total', 'discount']; // 인기 · 평점순은 1차 미지원
 
   function num(v) { var n = Number(v); return v !== null && v !== '' && isFinite(n) && n >= 0 ? Math.floor(n) : null; }
@@ -20,6 +24,7 @@
     state.minPrice = num(sp.get('minPrice'));
     state.maxPrice = num(sp.get('maxPrice'));
     state.page = Math.max(0, (parseInt(sp.get('page'), 10) || 1) - 1); // 주소는 1부터, 서버는 0부터
+    PART_KEYS.forEach(function (k) { parts[k] = sp.get('p_' + k) ? sp.get('p_' + k).split('|') : []; });
   }
   function writeURL() {
     var sp = new URLSearchParams();
@@ -31,6 +36,7 @@
     if (state.minPrice != null) sp.set('minPrice', state.minPrice);
     if (state.maxPrice != null) sp.set('maxPrice', state.maxPrice);
     if (state.page > 0) sp.set('page', state.page + 1);
+    PART_KEYS.forEach(function (k) { if (parts[k].length) sp.set('p_' + k, parts[k].join('|')); });
     history.replaceState(null, '', 'search.html' + (sp.toString() ? '?' + sp : ''));
   }
 
@@ -168,16 +174,15 @@
       U.$('#ratesNote').textContent = notes.join(' · ');
       renderSources(r);
       renderFacets(r.facets);
+      lastItems = r.items; lastResp = r;
       if (!r.items.length) {
+        U.$('#partBox').classList.add('hidden');
         var sug = (r.suggestions || []).filter(function (s) { return s && s !== state.q; });
         list.innerHTML = '<div class="state" role="status"><b class="state-title">' + (codes.length ? '모델코드 ' + U.esc(codes.join(', ')) + '와 일치하는 상품이 없어요' : '조건에 맞는 상품이 없어요') + '</b><p>' + (codes.length ? '모델코드를 다시 확인하거나 제품 이름으로 검색해 보세요.' : '검색어나 필터를 바꿔 보세요.') + '</p>' +
           (sug.length ? '<div class="state-actions">' + sug.map(function (s) { return '<a class="chip" href="search.html?q=' + encodeURIComponent(s) + '">' + U.esc(s) + '</a>'; }).join('') + '</div>' : '') + '</div>';
         return;
       }
-      var html = r.items.map(itemHTML);
-      if (html.length > 2) html.splice(2, 0, '<div class="ad-slot" data-ad-slot="search-inline">자체 맞춤형 광고 영역</div>');
-      list.innerHTML = html.join('');
-      renderPager(r);
+      paintResults();
     }).catch(function (e) {
       if (my !== reqId) return;
       U.$('#sourceNote').classList.add('hidden');
@@ -185,6 +190,60 @@
       var r = U.$('#searchRetry');
       if (r) r.addEventListener('click', load);
     });
+  }
+
+  // ---- CPU · 그래픽카드 분류 ----
+  // 결과 중 CPU 나 그래픽카드가 2개 이상이고 절반 이상이면 그 종류의 태그 줄을 보여 줌
+  function partKind(items) {
+    var c = { cpu: 0, gpu: 0 };
+    items.forEach(function (it) { var p = it._part; if (p) c[p.kind]++; });
+    var k = c.gpu >= c.cpu ? 'gpu' : 'cpu';
+    return c[k] >= 2 && c[k] * 2 >= items.length ? k : null;
+  }
+  function partMatch(it, kind, skip) {
+    var p = it._part;
+    if (!p || p.kind !== kind) return !PART_KEYS.some(function (k) { return parts[k].length; }); // 태그 고르면 분류 안 되는 상품은 숨김
+    return PART_KEYS.every(function (k) { return k === skip || !parts[k].length || parts[k].indexOf(p.tags[k]) > -1; });
+  }
+  function renderParts(items, kind) {
+    var box = U.$('#partBox');
+    if (!kind) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+    var rows = GP.parts.ROWS[kind];
+    var any = PART_KEYS.some(function (k) { return parts[k].length; });
+    box.innerHTML = '<div class="part-head"><b>' + (kind === 'cpu' ? 'CPU' : '그래픽카드') + ' 분류</b><span class="small muted">상품명 기준 자동 분류 · 이 페이지 결과 안에서 골라 보여줘요</span></div>' +
+      rows.map(function (r) {
+        var key = r[0], cnt = {}, order = {};
+        // 개수는 "다른 줄 선택은 적용, 이 줄 선택은 무시" 기준 (다나와 방식)
+        items.forEach(function (it) {
+          if (!it._part || it._part.kind !== kind || !partMatch(it, kind, key)) return;
+          var v = it._part.tags[key]; cnt[v] = (cnt[v] || 0) + 1;
+          var mk = ['NVIDIA', 'AMD', 'Intel'].indexOf(it._part.tags.maker);
+          order[v] = key === 'maker' ? 0 : mk * 1000 - (key === 'gen' ? it._part.sort.gen : it._part.sort.tier);
+        });
+        parts[key].forEach(function (v) { if (!(v in cnt)) { cnt[v] = 0; order[v] = 0; } });
+        var vals = Object.keys(cnt).sort(function (a, b) { return order[a] - order[b] || a.localeCompare(b); });
+        if (!vals.length) return '';
+        return '<div class="facet-row"><b class="facet-name">' + r[1] + '</b><div class="facet-opts">' + vals.map(function (v) {
+          var on = parts[key].indexOf(v) > -1;
+          return '<button type="button" class="part-tag' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-part="' + key + '" data-val="' + U.esc(v) + '">' + U.esc(v) + ' <span class="facet-n">' + cnt[v] + '</span></button>';
+        }).join('') + '</div></div>';
+      }).join('') + (any ? '<div class="facet-foot"><button type="button" class="btn btn-line btn-sm" id="partClear">분류 선택 초기화</button></div>' : '');
+    box.classList.remove('hidden');
+  }
+  function paintResults() {
+    var list = U.$('#resultList'), r = lastResp;
+    lastItems.forEach(function (it) { if (it._part === undefined) it._part = GP.parts.classify(it.name); });
+    var kind = partKind(lastItems);
+    renderParts(lastItems, kind);
+    var shown = kind ? lastItems.filter(function (it) { return partMatch(it, kind); }) : lastItems;
+    if (!shown.length) {
+      list.innerHTML = '<div class="state" role="status"><b class="state-title">이 페이지에는 고른 분류에 맞는 상품이 없어요</b><p>분류를 줄이거나 다음 페이지를 확인해 보세요.</p></div>';
+    } else {
+      var html = shown.map(itemHTML);
+      if (html.length > 2) html.splice(2, 0, '<div class="ad-slot" data-ad-slot="search-inline">자체 맞춤형 광고 영역</div>');
+      list.innerHTML = html.join('');
+    }
+    renderPager(r);
   }
 
   // 다나와식 체크표: 값은 소문자로 보내고 비교 (서버도 소문자)
@@ -254,6 +313,14 @@
       if (t.checked) arr.push(t.value);
       state[key] = arr;
       refresh();
+    });
+    U.$('#partBox').addEventListener('click', function (e) {
+      if (e.target.id === 'partClear') { PART_KEYS.forEach(function (k) { parts[k] = []; }); writeURL(); paintResults(); return; }
+      var b = e.target.closest('[data-part]');
+      if (!b) return;
+      var k = b.dataset.part, v = b.dataset.val, arr = parts[k].filter(function (x) { return x !== v; });
+      if (arr.length === parts[k].length) arr.push(v);
+      parts[k] = arr; writeURL(); paintResults();
     });
     U.$('#facetBox').addEventListener('click', function (e) {
       if (e.target.id !== 'facetClear') return;

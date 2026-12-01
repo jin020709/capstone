@@ -487,7 +487,14 @@ a.offer-line:hover, a.offer-line:focus-visible { border-color: var(--primary); b
 .facet-opt { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; cursor: pointer; white-space: nowrap; }
 .facet-n { color: var(--text-sub); font-size: 12px; }
 .facet-foot { padding: 6px 0 10px; text-align: right; }
-@media (max-width: 640px) { .facet-row { flex-direction: column; gap: 6px; } }
+/* CPU · 그래픽카드 분류 태그 */
+.part-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 10px 0 6px; border-bottom: 1px solid var(--border); }
+.part-head b { font-size: 14px; }
+.part-tag { border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 13px; padding: 4px 10px; border-radius: 2px; cursor: pointer; white-space: nowrap; }
+.part-tag:hover { border-color: var(--primary); }
+.part-tag.on { border-color: var(--primary); background: var(--primary-soft); color: var(--primary-ink); font-weight: 700; }
+.part-box .facet-opts { gap: 6px; }
+@media (max-width: 640px) { .facet-row { flex-direction: column; gap: 6px; } .facet-name { flex: none; } }
 
 /* 상세: 판매처 한 줄 (다나와식) + 세부 펼치기 */
 .offer-table td.buy { text-align: right; white-space: nowrap; }
