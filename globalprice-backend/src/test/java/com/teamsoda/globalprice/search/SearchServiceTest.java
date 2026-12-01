@@ -168,11 +168,12 @@ class SearchServiceTest {
         SearchResponse r = service.search(req("아이폰 17"));
 
         assertThat(r.sourceQuery()).isEqualTo("iphone 17");
-        assertThat(r.items()).extracting(ProductSummary::name).containsExactly("iPhone 17 Pro", "iPhone 17");
+        // 검색어와 같은 모델(iPhone 17)이 더 싼 다른 모델(Pro)보다 위 (SearchRanker.relevance)
+        assertThat(r.items()).extracting(ProductSummary::name).containsExactly("iPhone 17", "iPhone 17 Pro");
         assertThat(r.sources()).extracting(s -> s.storeId() + ":" + s.status())
                 .containsExactlyInAnyOrder("a:ok", "b:error", "c:timeout");
         // $100 → 140,000 + 수수료 1,400 = 141,400 (면세)
-        assertThat(r.items().getFirst().bestTotal()).isEqualTo(141_400);
+        assertThat(r.items().get(1).bestTotal()).isEqualTo(141_400);
         assertThat(r.limitedToTopN()).isEqualTo(20);
     }
 

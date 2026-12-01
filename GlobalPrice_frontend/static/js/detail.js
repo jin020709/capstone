@@ -49,9 +49,16 @@
     if (o.status === 'suspicious') return '<div><span class="badge badge-soldout" title="할부 · 계약금 표기이거나 같은 상품 다른 판매처보다 터무니없이 싸서 비교에서 뺐어요. 실제 총액은 판매처에서 확인하세요.">이상 가격 · 비교 제외</span></div>';
     return o.status === 'stale' ? '<div><span class="badge badge-stale" title="판매처 갱신 실패 — 마지막으로 저장된 가격">' + U.esc(U.ago(o.updatedAt)) + ' 가격</span></div>' : '';
   }
+  // 지역판 배지: 상품명으로 판정한 region (KR 국내판 · US 미국판 · 그 밖의 지역 해외판). UNKNOWN · 없음이면 배지 없음
+  function regionBadge(o) {
+    var r = o.region;
+    if (!r || r === 'UNKNOWN') return '';
+    var label = r === 'KR' ? '국내판' : r === 'US' ? '미국판' : '해외판';
+    return ' <span class="badge badge-region" title="상품명으로 판정한 지역판 (' + U.esc(r) + ')">' + label + '</span>';
+  }
   function unavailableRow(o) {
     return '<tr class="unavailable">' +
-      '<td class="store"><div class="store-name">' + U.esc(o.storeName) + '</div><div class="small muted">' + U.esc([o.seller, U.originLabel(o)].filter(Boolean).join(' · ')) + '</div></td>' +
+      '<td class="store"><div class="store-name">' + U.esc(o.storeName) + regionBadge(o) + '</div><div class="small muted">' + U.esc([o.seller, U.originLabel(o)].filter(Boolean).join(' · ')) + '</div></td>' +
       '<td colspan="3" class="unavailable-msg">일시적으로 가격을 불러오지 못했어요. 다음 갱신 때 다시 확인해요.</td>' +
       '<td class="buy"><a class="btn btn-line btn-sm" href="' + U.esc(o.url) + '" target="_blank" rel="noopener">판매처 보기</a></td>' +
     '</tr>';
@@ -90,7 +97,7 @@
     var priceKrw = o.currency === 'KRW' ? (o.taxIncluded ? '관부가세 포함가' : '원화 표시가') : '≈ ' + P.won(c.productPriceKrw);
     var badges = staleBadge(o) + stockBadge(o);
     return '<tr class="offer-main' + (i === 0 ? ' best' : '') + '">' +
-      '<td class="store"><div class="store-name">' + U.esc(o.storeName) + best + '</div><div class="small muted">' + subLine(o) + '</div>' + P.notesHTML(o, product.offers) + badges + '</td>' +
+      '<td class="store"><div class="store-name">' + U.esc(o.storeName) + best + regionBadge(o) + '</div><div class="small muted">' + subLine(o) + '</div>' + P.notesHTML(o, product.offers) + badges + '</td>' +
       '<td data-label="예상 구매비용"><span class="total">' + P.won(o.total) + '</span></td>' +
       '<td data-label="배송비">' + ship + '</td>' +
       '<td data-label="혜택"' + (c.discountAmountKrw && e ? '' : ' class="no-perk"') + '>' + perk + '</td>' +

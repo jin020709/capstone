@@ -54,6 +54,8 @@ public class AliExpressSource implements MallSource {
     private static final Pattern DAYS = Pattern.compile("(\\d+)");
     /** AliExpress 출발국 (응답에 발송지가 없어 고정) */
     static final String ORIGIN = "CN";
+    /** AliExpress 범주: Phones &amp; Telecommunications(509) &gt; Mobile Phones */
+    static final String CATEGORY_MOBILE_PHONES = "5090301";
 
     private final GlobalPriceProperties.AliExpress props;
     private final RestClient rest;
@@ -88,6 +90,9 @@ public class AliExpressSource implements MallSource {
         p.put("target_currency", "USD");
         p.put("target_language", "EN");
         p.put("ship_to_country", "KR");
+        // 휴대폰 검색어면 '휴대폰' 범주로 좁힌다. 범주 없이 부르면 관련도 상위 20개가 전부 케이스 · 거치대라
+        // 액세서리 필터에서 다 빠져 0건이 된다 (2026-11-30 poco x8 pro · redmi 15 · iphone 15 실호출로 확인)
+        if (options.phoneQuery()) p.put("category_ids", CATEGORY_MOBILE_PHONES);
         JsonNode resp = call(METHOD_QUERY, p);
         return map(products(resp, "aliexpress_affiliate_product_query_response"));
     }

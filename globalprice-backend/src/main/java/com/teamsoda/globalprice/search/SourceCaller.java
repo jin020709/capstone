@@ -14,6 +14,7 @@ import org.springframework.stereotype.Component;
 import com.teamsoda.globalprice.catalog.CatalogService;
 import com.teamsoda.globalprice.catalog.MallDirectory.Mall;
 import com.teamsoda.globalprice.catalog.OfferPricer;
+import com.teamsoda.globalprice.catalog.ProductMatcher;
 import com.teamsoda.globalprice.catalog.Offers.OfferData;
 import com.teamsoda.globalprice.common.SyncLogRepository;
 import com.teamsoda.globalprice.common.SyncLogRepository.Status;
@@ -88,7 +89,9 @@ public class SourceCaller {
         }
         LocalDateTime started = LocalDateTime.now(clock);
         try {
-            List<MallOffer> raw = source.search(query, new MallSource.SearchOptions(perSourceLimit));
+            // 휴대폰 모델 검색 (케이스 · 충전기 같은 액세서리를 찾는 중이 아닐 때) → 범주를 지원하는 쇼핑몰은 휴대폰 범주로
+            boolean phone = ProductMatcher.isPhoneQuery(query) && !filter.wantsAccessory(query);
+            List<MallOffer> raw = source.search(query, new MallSource.SearchOptions(perSourceLimit, phone));
             List<MallOffer> accepted = raw.stream().filter(o -> filter.accept(o, query)).toList();
             List<OfferData> saved = catalog.save(mall.mallId(), accepted, ctx);
             if (cache != null) cache.put(key, new CachedSearch(saved));

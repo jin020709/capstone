@@ -41,7 +41,7 @@ class RelevanceTest {
     @Test
     void unrelated_isZero() {
         assertThat(s("mechanical keyboard", "Gaming mouse")).isZero();
-        assertThat(s("", "anything")).isEqualTo(1.0);
+        assertThat(s("", "anything")).isZero();   // 검색어 단어가 없으면 만점이 아니라 0점
         assertThat(SearchRanker.tokens(null)).isEqualTo(List.of());
     }
 }

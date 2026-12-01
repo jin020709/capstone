@@ -119,6 +119,30 @@ public final class DeviceCatalog {
         return byName != null ? byName : byCodeModel;
     }
 
+    /**
+     * 글(검색어 · 상품명)에 이름이 나온 모델 후보 전부. {@link #find} 와 달리 고르지 않는다:
+     * "Redmi 15" 처럼 5G 판 · 4G 판이 따로 있어도 둘 다 돌려준다. 같은 상품으로 묶을 때가 아니라
+     * 휴대폰인지 태블릿인지처럼 기기 종류만 알고 싶을 때 쓴다.
+     */
+    public List<Model> mentioned(String text) {
+        if (size == 0 || text == null || text.isBlank()) return List.of();
+        String[] tokens = words(text);
+        Set<String> present = new HashSet<>(Arrays.asList(tokens));
+        List<Model> out = new ArrayList<>();
+        for (int i = 0; i < tokens.length; i++) {
+            for (int len = Math.min(MAX_NAME_TOKENS, tokens.length - i); len >= 1; len--) {
+                List<Entry> entries = byName.get(String.join(" ", Arrays.copyOfRange(tokens, i, i + len)));
+                if (entries == null) continue;
+                List<Model> ok = entries.stream().filter(e -> e.brandTokens().stream().anyMatch(present::contains))
+                        .map(Entry::model).toList();
+                if (ok.isEmpty()) continue;
+                out.addAll(ok);
+                break;   // 이 위치에서는 가장 긴 이름만
+            }
+        }
+        return out;
+    }
+
     /** 상품명에 나온 모델 이름들 (다른 이름 안에 들어 있는 짧은 이름은 뺌). 한 이름이 여러 모델이면 null */
     private Set<Model> namesIn(String[] tokens, Set<String> present, String titleNetwork) {
         record Span(int start, int end, Model model) {

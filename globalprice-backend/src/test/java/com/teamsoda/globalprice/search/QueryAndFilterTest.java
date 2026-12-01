@@ -1,6 +1,7 @@
 package com.teamsoda.globalprice.search;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -25,6 +26,18 @@ class QueryAndFilterTest {
         assertThat(normalizer.normalize("아이폰17").sourceQuery()).isEqualTo("iphone 17");
         assertThat(normalizer.normalize("프로틴").sourceQuery()).isEqualTo("프로틴");   // 사전에 없는 한글은 그대로
         assertThat(normalizer.normalize("MacBook Air").sourceQuery()).isEqualTo("MacBook Air");
+    }
+
+    /** 액세서리를 찾는 검색어면 쇼핑몰 검색을 휴대폰 범주로 좁히면 안 됨 (케이스가 안 나오게 됨) */
+    @Test
+    void wantsAccessory_detectsAccessorySearches() {
+        assertThat(filter.wantsAccessory("iphone 15 case")).isTrue();
+        assertThat(filter.wantsAccessory("poco x8 pro screen protector")).isTrue();
+        assertThat(filter.wantsAccessory("케이스 아이폰")).isTrue();
+        assertThat(filter.wantsAccessory("for iphone 15")).isTrue();
+        assertThat(filter.wantsAccessory("poco x8 pro")).isFalse();
+        assertThat(filter.wantsAccessory("iphone 15")).isFalse();
+        assertThat(filter.wantsAccessory(null)).isFalse();
     }
 
     @Test
@@ -53,6 +66,22 @@ class QueryAndFilterTest {
         assertThat(filter.accept(o("Clear Case for iPhone 17", "NEW"), "iphone 17 case")).isTrue();
     }
 
+    /**
+     * AliExpress 케이스 상품명은 비슷한 말을 몰아 씀 ("Case … Protective Cover"). 검색어에 있는 case 만 빼 주면
+     * cover 에 걸려 20개 중 1개만 남았음 → 액세서리를 찾는 검색이면 액세서리 키워드로는 거르지 않는다
+     */
+    @Test
+    void accessorySearch_keepsTitlesWithOtherAccessoryWords() {
+        assertThat(filter.accept(o("TPU Case For Xiaomi Poco X8 Pro Max 5G Protective Cover Shockproof", "NEW"),
+                "poco x8 pro case")).isTrue();
+        assertThat(filter.accept(o("Cute Plush Phone Case For iPhone 17 16 15 Soft Back Cover", "NEW"),
+                "iphone 15 case")).isTrue();
+        // 중고 · 리퍼는 액세서리 검색이어도 그대로 거름
+        assertThat(filter.accept(o("Refurbished Case For iPhone 15 Cover", "NEW"), "iphone 15 case")).isFalse();
+        // 본품 검색에서는 그대로 거름
+        assertThat(filter.accept(o("TPU Case For Xiaomi Poco X8 Pro Protective Cover", "NEW"), "poco x8 pro")).isFalse();
+    }
+
     /** 11/26: 한글로 "핸드폰 케이스" · "아이폰 17 케이스" 를 검색하면 케이스가 안 나옴 (번역 안 된 한글이 쇼핑몰로 가고, 영어 case 는 걸러짐) */
     @Test
     void koreanAccessoryQuery_isTranslatedSoCasesPassTheFilter() {
@@ -62,7 +91,8 @@ class QueryAndFilterTest {
         assertThat(q).isEqualTo("iphone 17 case");
         // 걸러내기는 번역된 검색어로 판단하므로 영어 상품명의 case 가 통과
         assertThat(filter.accept(o("Clear Case for iPhone 17", "NEW"), q)).isTrue();
-        assertThat(filter.accept(o("Clear Case for iPhone 17", "NEW"), "아이폰 17 케이스")).isFalse();   // 번역 전 (예전 동작)
+        // 번역 전 한글 검색어도 '케이스'로 액세서리 검색인 걸 알 수 있어 통과 (11/30 전에는 '케이스' 한 단어만 빼 줘서 영어 case 가 걸렸음)
+        assertThat(filter.accept(o("Clear Case for iPhone 17", "NEW"), "아이폰 17 케이스")).isTrue();
         // 본품 검색은 그대로 케이스를 거름
         assertThat(filter.accept(o("Clear Case for iPhone 17", "NEW"), normalizer.normalize("아이폰 17").sourceQuery()))
                 .isFalse();
@@ -129,6 +159,65 @@ class QueryAndFilterTest {
         assertThat(f.accept(o("Sony WH-1000XM5 Wireless Noise Canceling Headphones", "NEW"), "sony wh-1000xm5")).isTrue();
         assertThat(f.accept(o("Keychron K2 Wireless Mechanical Keyboard", "NEW"), "mechanical keyboard")).isTrue();
         assertThat(f.accept(o("Laptop Keyboard Stand", "NEW"), "keyboard stand")).isTrue();   // 거치대를 찾는 중
+    }
+
+    /** 글자 · 숫자가 하나도 없는 검색어는 쇼핑몰을 부르기 전에 400 INVALID_INPUT */
+    @Test
+    void normalize_rejectsSymbolOnlyQuery() {
+        for (String q : List.of("$@#$#", "!!!", " + - / ", "★☆", "&&")) {
+            assertThatThrownBy(() -> normalizer.normalize(q))
+                    .isInstanceOf(com.teamsoda.globalprice.exception.BusinessException.class)
+                    .hasMessage("검색어에 글자나 숫자를 넣어 주세요.")
+                    .extracting(e -> ((com.teamsoda.globalprice.exception.BusinessException) e).getErrorCode())
+                    .isEqualTo(com.teamsoda.globalprice.exception.ErrorCode.INVALID_INPUT);
+        }
+    }
+
+    @Test
+    void normalize_keepsModelCodesAndSymbolsInsideWords() {
+        assertThat(normalizer.normalize("SM-S938B").sourceQuery()).isEqualTo("SM-S938B");
+        assertThat(normalizer.normalize("MG6A4J/A").sourceQuery()).isEqualTo("MG6A4J/A");
+        assertThat(normalizer.normalize("S25+").sourceQuery()).isEqualTo("S25+");
+        assertThat(normalizer.normalize("AT&T").sourceQuery()).isEqualTo("AT&T");
+    }
+
+    /** 검색어 단어가 0개면 만점(1.0)이 아니라 0점 */
+    @Test
+    void textScore_isZeroWhenQueryHasNoWords() {
+        assertThat(SearchRanker.textScore(List.of(), "Apple iPhone 17 256GB")).isZero();
+        assertThat(SearchRanker.mentionsQuery(List.of(), "Apple iPhone 17 256GB")).isFalse();
+    }
+
+    /** 검색어 단어가 상품명에 하나도 없는 상품은 결과에서 뺌 */
+    @Test
+    void mentionsQuery_dropsProductsWithoutAnyQueryWord() {
+        var q = SearchRanker.tokens("iphone 17");
+        assertThat(SearchRanker.mentionsQuery(q, "Apple iPhone 17 256GB")).isTrue();
+        assertThat(SearchRanker.mentionsQuery(q, "Apple iPhone 16 Pro")).isTrue();       // 일부만 맞아도 남김 (순위는 아래)
+        assertThat(SearchRanker.mentionsQuery(q, "Samsung Galaxy S25 Ultra")).isFalse();
+        assertThat(SearchRanker.mentionsQuery(SearchRanker.tokens("SM-S938B"),
+                "Samsung Galaxy S25 Ultra SM-S938B 512GB")).isTrue();
+        assertThat(SearchRanker.mentionsQuery(SearchRanker.tokens("MG6A4J/A"), "Apple iPhone 17 MG6A4J/A")).isTrue();
+        assertThat(SearchRanker.mentionsQuery(SearchRanker.tokens("S25+"), "Galaxy S25+ 256GB")).isTrue();
+        assertThat(SearchRanker.mentionsQuery(SearchRanker.tokens("AT&T"), "iPhone 17 Pro (AT&T)")).isTrue();
+        assertThat(SearchRanker.mentionsQuery(SearchRanker.tokens("AT&T"), "iPhone 17 Pro Verizon")).isFalse();
+    }
+
+    /** 한글 검색어는 영어로 바꾼 검색어 기준으로 비교 */
+    @Test
+    void mentionsQuery_usesTranslatedQueryForKoreanSearch() {
+        var en = SearchRanker.tokens(normalizer.normalize("아이폰 17").sourceQuery());
+        assertThat(SearchRanker.mentionsQuery(en, "Apple iPhone 17 256GB")).isTrue();
+        assertThat(SearchRanker.mentionsQuery(en, "Samsung Galaxy S25 Ultra")).isFalse();
+        var galaxy = SearchRanker.tokens(normalizer.normalize("갤럭시 s25 울트라").sourceQuery());
+        assertThat(SearchRanker.mentionsQuery(galaxy, "Samsung Galaxy S25 Ultra 512GB")).isTrue();
+        assertThat(SearchRanker.mentionsQuery(galaxy, "Apple iPhone 17")).isFalse();
+        // 한글 상품명(국내 직구관)은 한글 단어로도 비교
+        var raw = SearchRanker.tokens("프로틴");
+        assertThat(SearchRanker.mentionsQuery(raw, "옵티멈 프로틴 2kg")).isTrue();
+        assertThat(SearchRanker.mentionsQuery(raw, "단백질 쉐이크 2kg")).isFalse();
+        // 번역이 안 돼 한글로 남은 단어는 영어 상품명을 판단할 수 없으니 남김 (번역이 늦어도 0건이 되지 않게)
+        assertThat(SearchRanker.mentionsQuery(raw, "Optimum Nutrition Whey Protein")).isTrue();
     }
 
     static MallOffer o(String title, String condition) {
