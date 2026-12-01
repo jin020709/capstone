@@ -32,7 +32,15 @@ public interface MallSource {
 
     enum StockStatus { IN_STOCK, OUT_OF_STOCK, UNKNOWN }
 
-    record SearchOptions(int limit) {
+    /**
+     * @param limit      쇼핑몰별 최대 개수
+     * @param phoneQuery 검색어가 휴대폰 모델인지 ({@link com.teamsoda.globalprice.catalog.ProductMatcher#isPhoneQuery}).
+     *                   범주 검색을 지원하는 쇼핑몰은 휴대폰 범주로 좁힌다 (지금은 AliExpress)
+     */
+    record SearchOptions(int limit, boolean phoneQuery) {
+        public SearchOptions(int limit) {
+            this(limit, false);
+        }
     }
 
     /**

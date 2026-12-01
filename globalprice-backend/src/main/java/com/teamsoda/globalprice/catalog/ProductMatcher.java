@@ -136,6 +136,29 @@ public final class ProductMatcher {
         return c == null ? null : new Config(c.family(), null, null, 0);
     }
 
+    /** 태블릿 · 노트북 · 시계 쪽 모델 이름 (휴대폰 검색어가 아님) */
+    private static final Pattern NOT_PHONE = Pattern.compile("(?<![a-z0-9])(tab|pad|tablet|book|watch|band)(?![a-z])");
+
+    /**
+     * 휴대폰 검색어인지 (아이폰 · 갤럭시 S · Z · A · 픽셀 · 기기 목록의 휴대폰). 아이패드 · 맥북 · 갤럭시 탭 ·
+     * 샤오미 패드처럼 태블릿 · 노트북이면 false. 모델을 모르는 검색어도 false.
+     * 쇼핑몰 검색에 '휴대폰' 범주를 붙일 때 쓴다 (AliExpress: 관련도 상위가 케이스뿐이라 범주 없이는 폰이 안 나옴).
+     */
+    public static boolean isPhoneQuery(String query) {
+        if (query == null || query.isBlank()) return false;
+        Config c = queryConfig(query);
+        if (c != null && c.family() != null) {
+            String family = c.family().toLowerCase(Locale.ROOT);
+            if (family.startsWith("ipad") || family.startsWith("macbook")) return false;
+            return !NOT_PHONE.matcher(family).find();
+        }
+        // 모델 목록에 5G · 4G 판이 따로 있으면 queryConfig 는 고르지 않고 null ("redmi 15" → Redmi 15 · Redmi 15 5G).
+        // 종류만 알면 되므로 후보가 모두 휴대폰 이름이면 휴대폰으로 본다
+        List<DeviceCatalog.Model> found = devices.mentioned(query);
+        return !found.isEmpty() && found.stream()
+                .noneMatch(m -> NOT_PHONE.matcher(m.name().toLowerCase(Locale.ROOT)).find());
+    }
+
     /** 비슷한 모델끼리 같은 값: iPhone 17 · 17 Pro · 17 Pro Max → iphone|17, Fold8 · Fold8 울트라 → galaxy|z fold|8 */
     public static String similarBase(String family) {
         if (family == null) return null;
