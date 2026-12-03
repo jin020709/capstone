@@ -92,7 +92,9 @@ public class AliExpressSource implements MallSource {
         p.put("ship_to_country", "KR");
         // 휴대폰 검색어면 '휴대폰' 범주로 좁힌다. 범주 없이 부르면 관련도 상위 20개가 전부 케이스 · 거치대라
         // 액세서리 필터에서 다 빠져 0건이 된다 (2026-11-30 poco x8 pro · redmi 15 · iphone 15 실호출로 확인)
-        if (options.phoneQuery()) p.put("category_ids", CATEGORY_MOBILE_PHONES);
+        // DB 카테고리 번호(CPU · 그래픽카드 등, category_source_ids)가 있으면 그 번호가 우선
+        if (!options.categoryIds().isEmpty()) p.put("category_ids", String.join(",", options.categoryIds()));
+        else if (options.phoneQuery()) p.put("category_ids", CATEGORY_MOBILE_PHONES);
         JsonNode resp = call(METHOD_QUERY, p);
         return map(products(resp, "aliexpress_affiliate_product_query_response"));
     }

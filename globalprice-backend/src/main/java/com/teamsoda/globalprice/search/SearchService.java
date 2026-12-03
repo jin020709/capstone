@@ -89,12 +89,16 @@ public class SearchService {
     private final ProductGrouper grouper;
     private final OutlierService outliers;
     private final ViewFactory views;
+    private final CategoryCatalog categories;
+    private final ResultFilter filter;
     private final Duration sourceTimeout;
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
 
     public SearchService(QueryNormalizer normalizer, MallDirectory malls, SourceCaller caller, OfferPricer pricer,
                          ProductGrouper grouper, OutlierService outliers, ViewFactory views,
-                         GlobalPriceProperties props) {
+                         CategoryCatalog categories, ResultFilter filter, GlobalPriceProperties props) {
+        this.categories = categories;
+        this.filter = filter;
         this.normalizer = normalizer;
         this.malls = malls;
         this.caller = caller;
@@ -119,9 +123,12 @@ public class SearchService {
         QueryNormalizer.Query query = normalizer.normalize(req.q());
         OfferPricer.Context ctx = pricer.context();
 
-        // 1 · 2. 소스 고르기 → 동시 호출
+        // 0. 카테고리 판정 (cpu → CPU, 글카 → 그래픽카드). 다음 단계(상세검색 · 연관 검색어)도 이 값을 쓴다
+        CategoryCatalog.Match category = detectCategory(req.q(), query);
+
+        // 1 · 2. 소스 고르기 → 동시 호출 (판정된 카테고리의 쇼핑몰 카테고리 번호를 붙임)
         List<SourceStatusView> statuses = new ArrayList<>();
-        List<SourceResult> results = callSources(req, query, ctx, statuses);
+        List<SourceResult> results = callSources(req, query, ctx, category, statuses);
 
         // 3. 계산 (환율 없는 통화는 제외). 검색어에 모델코드가 있으면 그 코드가 상품명에 있는 리스팅만
         List<String> codes = ModelCode.inQuery(req.q());
@@ -184,9 +191,19 @@ public class SearchService {
                 total == 0 ? suggestions(query) : List.of(), codes, codeExcluded, faceted.facets());
     }
 
+    /**
+     * 검색어(원문 · 정규화 · 영어 변환) 중 하나라도 category_keywords 단어를 포함하면 그 카테고리, 아니면 null.
+     * 액세서리를 찾는 검색어("gpu holder", "그래픽카드 케이스" 등 filter.accessory-keywords)는 카테고리로 좁히지 않는다
+     * (휴대폰 범주와 같은 규칙)
+     */
+    CategoryCatalog.Match detectCategory(String raw, QueryNormalizer.Query query) {
+        if (filter.wantsAccessory(raw) || filter.wantsAccessory(query.sourceQuery())) return null;
+        return categories.detect(raw, query.normalized(), query.sourceQuery()).orElse(null);
+    }
+
     /** 호출할 소스를 골라 동시에 부른다. 꺼진 소스는 statuses 에 skipped 로 남긴다 */
     private List<SourceResult> callSources(SearchRequest req, QueryNormalizer.Query query, OfferPricer.Context ctx,
-                                           List<SourceStatusView> statuses) {
+                                           CategoryCatalog.Match category, List<SourceStatusView> statuses) {
         record Target(MallSource source, Mall mall) {
         }
         List<Target> targets = new ArrayList<>();
@@ -205,7 +222,7 @@ public class SearchService {
             targets.add(new Target(s, mall));
         }
         List<Future<SourceResult>> futures = targets.stream()
-                .map(t -> executor.submit(() -> caller.search(t.source(), t.mall(), query.sourceQuery(), ctx)))
+                .map(t -> executor.submit(() -> caller.search(t.source(), t.mall(), query.sourceQuery(), ctx, category)))
                 .toList();
         List<SourceResult> results = new ArrayList<>();
         for (int i = 0; i < futures.size(); i++) {

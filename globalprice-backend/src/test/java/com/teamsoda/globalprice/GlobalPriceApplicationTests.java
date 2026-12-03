@@ -87,6 +87,22 @@ class GlobalPriceApplicationTests extends IntegrationTestBase {
         }
     }
 
+    /** 카테고리 검색어 · 쇼핑몰 카테고리 번호는 DB 에서 읽는다 (11_migration_008). 꺼 둔 AliExpress 번호는 쓰지 않음 */
+    @Test
+    void categoryKeywords_fromDatabase(
+            @org.springframework.beans.factory.annotation.Autowired com.teamsoda.globalprice.search.CategoryCatalog categories) {
+        categories.reload();
+        Long ebay = jdbc.queryForObject("SELECT mall_id FROM shopping_malls WHERE mall_name = 'eBay US'", Long.class);
+        Long ali = jdbc.queryForObject("SELECT mall_id FROM shopping_malls WHERE mall_name = 'AliExpress'", Long.class);
+        var cpu = categories.detect("amd cpu").orElseThrow();
+        org.assertj.core.api.Assertions.assertThat(cpu.category().name()).isEqualTo("CPU");
+        org.assertj.core.api.Assertions.assertThat(cpu.idsFor(ebay)).containsExactly("164");
+        org.assertj.core.api.Assertions.assertThat(cpu.idsFor(ali)).isEmpty();   // is_active = FALSE
+        var gpu = categories.detect("글카").orElseThrow();
+        org.assertj.core.api.Assertions.assertThat(gpu.category().name()).isEqualTo("그래픽카드");
+        org.assertj.core.api.Assertions.assertThat(gpu.idsFor(ebay)).containsExactly("27386");
+    }
+
     @Test
     void home_listsEvents() throws Exception {
         mvc.perform(get("/api/home")).andExpect(status().isOk())

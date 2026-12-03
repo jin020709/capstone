@@ -69,11 +69,16 @@ public class EbaySource implements MallSource {
 
     @Override
     public List<MallOffer> search(String query, SearchOptions options) {
+        String base = props.resolvedBaseUrl() + "/buy/browse/v1/item_summary/search?q={q}&filter={f}&limit={l}";
+        String filter = "deliveryCountry:KR,conditions:{NEW}";
+        // 카테고리로 판정된 검색어 (CPU 164 · 그래픽카드 27386, DB category_source_ids) → category_ids 로 좁힌다
+        String categories = String.join(",", options.categoryIds());
         String body = SourceHttp.call(SOURCE_NAME, () -> rest.get()
                 // sort=price 는 쓰지 않는다: 실제 응답에서 최저가순 상위 20건이 전부 $0.99 케이스 · 필름이라
                 // 걸러내기 후 0건이 됨 (2026-11-14 운영 호출 확인). Best Match 로 받아 우리 쪽에서 정렬한다
-                .uri(props.resolvedBaseUrl() + "/buy/browse/v1/item_summary/search?q={q}&filter={f}&limit={l}",
-                        query, "deliveryCountry:KR,conditions:{NEW}", options.limit())
+                .uri(categories.isEmpty() ? base : base + "&category_ids={c}",
+                        categories.isEmpty() ? new Object[] { query, filter, options.limit() }
+                                : new Object[] { query, filter, options.limit(), categories })
                 .headers(this::headers)
                 .retrieve().body(String.class));
         JsonNode root = read(body);

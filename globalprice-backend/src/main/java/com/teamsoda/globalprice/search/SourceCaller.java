@@ -78,7 +78,19 @@ public class SourceCaller {
 
     /** 검색 (사용자 요청 중): 재시도하지 않는다 */
     public SourceResult search(MallSource source, Mall mall, String query, OfferPricer.Context ctx) {
-        String key = source.sourceName() + "|" + query.toLowerCase() + "|" + perSourceLimit;
+        return search(source, mall, query, ctx, null);
+    }
+
+    /**
+     * @param category 검색어로 판정한 카테고리 ({@link CategoryCatalog#detect}, 없으면 null).
+     *                 이 쇼핑몰의 활성 카테고리 번호가 있으면 쇼핑몰 검색 요청에 붙인다
+     */
+    public SourceResult search(MallSource source, Mall mall, String query, OfferPricer.Context ctx,
+                               CategoryCatalog.Match category) {
+        List<String> categoryIds = category == null ? List.of() : category.idsFor(mall.mallId());
+        // 카테고리 번호가 다르면 쇼핑몰 응답도 달라서 캐시를 나눈다
+        String key = source.sourceName() + "|" + query.toLowerCase() + "|" + perSourceLimit
+                + (categoryIds.isEmpty() ? "" : "|cat:" + String.join(",", categoryIds));
         CachedSearch hit = cache == null ? null : cache.get(key, CachedSearch.class);
         if (hit != null) return new SourceResult(source, mall, CallStatus.ok, hit.offers(), true, null);
 
@@ -91,7 +103,7 @@ public class SourceCaller {
         try {
             // 휴대폰 모델 검색 (케이스 · 충전기 같은 액세서리를 찾는 중이 아닐 때) → 범주를 지원하는 쇼핑몰은 휴대폰 범주로
             boolean phone = ProductMatcher.isPhoneQuery(query) && !filter.wantsAccessory(query);
-            List<MallOffer> raw = source.search(query, new MallSource.SearchOptions(perSourceLimit, phone));
+            List<MallOffer> raw = source.search(query, new MallSource.SearchOptions(perSourceLimit, phone, categoryIds));
             List<MallOffer> accepted = raw.stream().filter(o -> filter.accept(o, query)).toList();
             List<OfferData> saved = catalog.save(mall.mallId(), accepted, ctx);
             if (cache != null) cache.put(key, new CachedSearch(saved));

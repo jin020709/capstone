@@ -69,8 +69,19 @@ class EbaySourceTest {
         assertThat(req.header("X-EBAY-C-ENDUSERCTX")).isEqualTo("contextualLocation=country=KR");
         String query = java.net.URLDecoder.decode(req.query(), StandardCharsets.UTF_8);
         assertThat(query).contains("q=iphone 17").contains("filter=deliveryCountry:KR,conditions:{NEW}")
-                .contains("limit=20").doesNotContain("sort=");
+                .contains("limit=20").doesNotContain("sort=").doesNotContain("category_ids");
         assertThat(req.header("Accept-Language")).isEqualTo("en-US");
+    }
+
+    /** 카테고리로 판정된 검색어 (DB category_source_ids): category_ids 로 좁힌다 (CPU 164 · 그래픽카드 27386) */
+    @Test
+    void search_withCategoryIds_sendsCategoryIds() {
+        http.on(SEARCH, Response.json("{\"total\":0}"));
+        source.search("ryzen 7 9800x3d", new SearchOptions(20, false, List.of("164")));
+        MockHttp.Request req = http.requests().stream().filter(r -> r.path().equals(SEARCH)).findFirst().orElseThrow();
+        String query = java.net.URLDecoder.decode(req.query(), StandardCharsets.UTF_8);
+        assertThat(query).contains("q=ryzen 7 9800x3d").contains("category_ids=164")
+                .contains("filter=deliveryCountry:KR,conditions:{NEW}").contains("limit=20");
     }
 
     /**

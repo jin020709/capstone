@@ -48,6 +48,7 @@ import com.teamsoda.globalprice.search.SearchService.SearchRequest;
 import com.teamsoda.globalprice.search.SearchService.SearchResponse;
 import com.teamsoda.globalprice.search.SearchService.Sort;
 import com.teamsoda.globalprice.source.MallSource;
+import com.teamsoda.globalprice.source.MallSource.SearchOptions;
 import com.teamsoda.globalprice.source.SourceException;
 import com.teamsoda.globalprice.source.SourceGuard;
 import com.teamsoda.globalprice.support.TestProps;
@@ -61,6 +62,7 @@ class SearchServiceTest {
     static class FakeSource implements MallSource {
         final String name;
         final AtomicInteger calls = new AtomicInteger();
+        volatile SearchOptions lastOptions;
         Supplier<List<MallOffer>> behavior = List::of;
         int budget = 1000;
 
@@ -76,6 +78,7 @@ class SearchServiceTest {
         @Override
         public List<MallOffer> search(String query, SearchOptions options) {
             calls.incrementAndGet();
+            lastOptions = options;
             return behavior.get();
         }
 
@@ -89,6 +92,7 @@ class SearchServiceTest {
     FakeSource b = new FakeSource("B");
     FakeSource c = new FakeSource("C");
     SearchService service;
+    CategoryCatalog categories = new CategoryCatalog(null);
 
     @BeforeEach
     void setUp() {
@@ -134,8 +138,14 @@ class SearchServiceTest {
         // 이상 가격 비교용 DB 상품은 없음 (가짜 Repository 는 빈 결과)
         com.teamsoda.globalprice.catalog.OutlierService outliers = new com.teamsoda.globalprice.catalog.OutlierService(
                 mock(com.teamsoda.globalprice.catalog.CatalogRepository.class), pricer, props);
+        // 카테고리: cpu · 글카. A 쇼핑몰(1) CPU 164 · 그래픽카드 27386, B 쇼핑몰(2) CPU 70803003, C 는 번호 없음
+        categories.use(List.of(new CategoryCatalog.KeywordRow("cpu", 11, "CPU"),
+                        new CategoryCatalog.KeywordRow("글카", 12, "그래픽카드")),
+                List.of(new CategoryCatalog.SourceIdRow(11, 1, "164"), new CategoryCatalog.SourceIdRow(12, 1, "27386"),
+                        new CategoryCatalog.SourceIdRow(11, 2, "70803003")));
         service = new SearchService(new QueryNormalizer(Map.of("아이폰", "iphone")), directory, caller, pricer,
-                new SameProductGrouper(), outliers, new ViewFactory(directory, props), props);
+                new SameProductGrouper(), outliers, new ViewFactory(directory, props), categories,
+                new ResultFilter(props), props);
     }
 
     static MallSource.MallOffer offer(String id, String title, String usd, String shipping,
@@ -290,5 +300,50 @@ class SearchServiceTest {
     void invalidQuery_is400() {
         assertThatThrownBy(() -> service.search(req("   "))).isInstanceOf(BusinessException.class);
         assertThatThrownBy(() -> service.search(req("x".repeat(51)))).isInstanceOf(BusinessException.class);
+    }
+
+    /** 카테고리 검색어면 쇼핑몰마다 그 쇼핑몰의 카테고리 번호를 붙여 부른다 (번호가 없는 쇼핑몰은 빈 목록) */
+    @Test
+    void categoryQuery_sendsEachMallItsCategoryIds() {
+        service.search(req("AMD CPU 9800X3D"));
+        assertThat(a.lastOptions.categoryIds()).containsExactly("164");
+        assertThat(b.lastOptions.categoryIds()).containsExactly("70803003");
+        assertThat(c.lastOptions.categoryIds()).isEmpty();
+
+        service.search(req("글카 추천"));
+        assertThat(a.lastOptions.categoryIds()).containsExactly("27386");
+        assertThat(b.lastOptions.categoryIds()).isEmpty();
+    }
+
+    @Test
+    void plainQuery_sendsNoCategoryIds() {
+        service.search(req("wireless headphones"));
+        assertThat(a.lastOptions.categoryIds()).isEmpty();
+        assertThat(b.lastOptions.categoryIds()).isEmpty();
+    }
+
+    /** 판정 결과는 검색 처리 안에서 넘겨 쓴다. 액세서리를 찾는 검색어는 카테고리로 보지 않는다 */
+    @Test
+    void detectCategory_skipsAccessoryQueries() {
+        QueryNormalizer n = new QueryNormalizer(Map.of());
+        assertThat(service.detectCategory("cpu", n.normalize("cpu")).category().name()).isEqualTo("CPU");
+        assertThat(service.detectCategory("글카", n.normalize("글카")).category().name()).isEqualTo("그래픽카드");
+        assertThat(service.detectCategory("cpu case", n.normalize("cpu case"))).isNull();
+        assertThat(service.detectCategory("아이폰 17", n.normalize("아이폰 17"))).isNull();
+
+        service.search(req("cpu case"));
+        assertThat(a.lastOptions.categoryIds()).isEmpty();
+    }
+
+    /** 같은 검색어라도 카테고리 번호가 다르면 캐시를 나눈다 (번호 없이 받은 결과를 다시 쓰지 않음) */
+    @Test
+    void categoryIds_partOfCacheKey() {
+        service.search(req("cpu"));
+        int before = a.calls.get();
+        categories.use(List.of(new CategoryCatalog.KeywordRow("cpu", 11, "CPU")),
+                List.of(new CategoryCatalog.SourceIdRow(11, 1, "999")));
+        service.search(req("cpu"));
+        assertThat(a.calls.get()).isEqualTo(before + 1);
+        assertThat(a.lastOptions.categoryIds()).containsExactly("999");
     }
 }

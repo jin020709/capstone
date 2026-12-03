@@ -146,6 +146,17 @@ class OtherSourcesTest {
         assertThat(http.requests().getFirst().body()).contains("category_ids=5090301");
     }
 
+    /** DB 카테고리 번호(category_source_ids)가 있으면 그 번호를 보내고, 휴대폰 범주보다 우선 */
+    @Test
+    void aliexpress_categoryIds_overridePhoneCategory() {
+        http.on("/sync", Response.json(sample("aliexpress-query.json")));
+        AliExpressSource s = new AliExpressSource(props, TestProps.rest(props), TestProps.MAPPER, Clock.systemUTC());
+        s.search("ryzen 7 9800x3d", new SearchOptions(20, true, List.of("70803003", "123")));
+        String body = java.net.URLDecoder.decode(http.requests().getFirst().body(),
+                java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(body).contains("category_ids=70803003,123").doesNotContain("5090301");
+    }
+
     /**
      * 실제 응답 (2026-11-17, 제휴 앱 키): products.product[] · 문자열 가격 · USD.
      * tracking_id 가 없으면 tracking_id · sort 를 보내지 않고, 구매 링크는 product_detail_url.
