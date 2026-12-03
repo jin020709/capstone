@@ -11,6 +11,10 @@ import java.util.regex.Pattern;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.context.properties.bind.Bindable;
+import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.core.env.Environment;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -25,6 +29,8 @@ import org.springframework.stereotype.Component;
  *       뒤에 숫자가 붙는 것은 허용. 한글 단어는 어디에 있어도 됨 ("그래픽카드추천")</li>
  *   <li>단어 속 띄어쓰기는 있어도 없어도 같게 봄 ("그래픽 카드" = "그래픽카드")</li>
  *   <li>여러 단어가 맞으면 긴 단어가 이김 ("core ultra" 가 "core" 보다 먼저)</li>
+ *   <li>검색어에 application.yml globalprice.category.exclude-keywords 단어(cooler, 쿨러, 메인보드 …)가 있으면
+ *       카테고리로 판정하지 않음 (영문 복수형 s · es 포함)</li>
  * </ul>
  * 판정 결과의 쇼핑몰 카테고리 번호는 활성(is_active) 행만 담는다.
  */
@@ -65,12 +71,23 @@ public class CategoryCatalog {
         static final Snapshot EMPTY = new Snapshot(List.of(), Map.of());
     }
 
+    /** application.yml: 검색어에 있으면 카테고리로 판정하지 않는 단어 (cooler, 쿨러, 메인보드 …) */
+    public static final String EXCLUDE_PROPERTY = "globalprice.category.exclude-keywords";
+
     private final JdbcTemplate jdbc;
+    private final List<Pattern> excludes;
     private volatile Snapshot snapshot = Snapshot.EMPTY;
     private int lastCount = -1;
 
-    public CategoryCatalog(JdbcTemplate jdbc) {
+    @Autowired
+    public CategoryCatalog(JdbcTemplate jdbc, Environment env) {
+        this(jdbc, Binder.get(env).bind(EXCLUDE_PROPERTY, Bindable.listOf(String.class)).orElse(List.of()));
+    }
+
+    public CategoryCatalog(JdbcTemplate jdbc, List<String> excludeKeywords) {
         this.jdbc = jdbc;
+        this.excludes = excludeKeywords.stream().map(CategoryCatalog::normalize).filter(s -> !s.isEmpty())
+                .map(k -> pattern(k, true)).toList();
     }
 
     @Scheduled(fixedDelayString = "PT10M")
@@ -101,7 +118,7 @@ public class CategoryCatalog {
         for (KeywordRow k : keywords) {
             String kw = normalize(k.keyword());
             if (kw.isEmpty()) continue;
-            rules.add(new Rule(kw, pattern(kw), new Category(k.categoryId(), k.categoryName())));
+            rules.add(new Rule(kw, pattern(kw, false), new Category(k.categoryId(), k.categoryName())));
         }
         // 긴 단어 먼저 (같은 길이면 DB 순서 유지)
         rules.sort(Comparator.comparingInt((Rule r) -> r.keyword().replace(" ", "").length()).reversed());
@@ -132,6 +149,12 @@ public class CategoryCatalog {
             String n = normalize(t);
             if (!n.isEmpty()) normalized.add(n);
         }
+        // 부품 · 주변기기 검색어 ("cpu 쿨러", "그래픽카드 파워", "메인보드 cpu 세트") → 카테고리로 좁히지 않음
+        for (Pattern x : excludes) {
+            for (String t : normalized) {
+                if (x.matcher(t).find()) return Optional.empty();
+            }
+        }
         for (Rule r : s.rules()) {
             for (String t : normalized) {
                 if (r.pattern().matcher(t).find()) {
@@ -151,8 +174,11 @@ public class CategoryCatalog {
         return s == null ? "" : s.strip().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
     }
 
-    /** 영문으로 시작하면 앞에 영문자가 없어야, 영문으로 끝나면 뒤에 영문자가 없어야 함. 띄어쓰기는 선택 */
-    private static Pattern pattern(String keyword) {
+    /**
+     * 영문으로 시작하면 앞에 영문자가 없어야, 영문으로 끝나면 뒤에 영문자가 없어야 함. 띄어쓰기는 선택.
+     * plural = true 면 영문 끝에 s · es 가 붙어도 같은 단어 (coolers, fans)
+     */
+    private static Pattern pattern(String keyword, boolean plural) {
         StringBuilder body = new StringBuilder();
         String[] words = keyword.split(" ");
         for (int i = 0; i < words.length; i++) {
@@ -160,7 +186,8 @@ public class CategoryCatalog {
             body.append(Pattern.quote(words[i]));
         }
         String before = isLatin(keyword.charAt(0)) ? "(?<![a-z])" : "";
-        String after = isLatin(keyword.charAt(keyword.length() - 1)) ? "(?![a-z])" : "";
+        boolean latinEnd = isLatin(keyword.charAt(keyword.length() - 1));
+        String after = !latinEnd ? "" : plural ? "(?:e?s)?(?![a-z])" : "(?![a-z])";
         return Pattern.compile(before + body + after);
     }
 

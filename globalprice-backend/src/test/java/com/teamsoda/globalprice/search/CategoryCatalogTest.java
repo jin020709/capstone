@@ -17,6 +17,7 @@ import org.springframework.jdbc.core.RowMapper;
 import com.teamsoda.globalprice.search.CategoryCatalog.KeywordRow;
 import com.teamsoda.globalprice.search.CategoryCatalog.Match;
 import com.teamsoda.globalprice.search.CategoryCatalog.SourceIdRow;
+import com.teamsoda.globalprice.support.RealConfig;
 
 /** 검색어 → 카테고리 판정 (11_migration_008 의 category_keywords · category_source_ids 와 같은 값) */
 class CategoryCatalogTest {
@@ -26,7 +27,7 @@ class CategoryCatalogTest {
     static final long EBAY = 1;
     static final long ALI = 3;
 
-    CategoryCatalog catalog = new CategoryCatalog(null);
+    CategoryCatalog catalog = new CategoryCatalog(null, RealConfig.categoryExcludeKeywords());
 
     @BeforeEach
     void setUp() {
@@ -101,7 +102,7 @@ class CategoryCatalogTest {
                     ? List.of(new KeywordRow("gpu", GPU, "그래픽카드"))
                     : List.of(new SourceIdRow(GPU, EBAY, "27386"));
         });
-        CategoryCatalog db = new CategoryCatalog(jdbc);
+        CategoryCatalog db = new CategoryCatalog(jdbc, List.of());
         db.reload();
         assertThat(db.detect("gpu").orElseThrow().idsFor(EBAY)).containsExactly("27386");
 
@@ -110,5 +111,47 @@ class CategoryCatalogTest {
                 .thenThrow(new DataAccessResourceFailureException("down"));
         db.reload();
         assertThat(db.detect("gpu")).isPresent();
+    }
+
+    /** application.yml category.exclude-keywords 가 실제로 그 10개인지 (설정이 빠지면 판정 제외가 조용히 꺼짐) */
+    @Test
+    void excludeKeywords_loadedFromApplicationYml() {
+        assertThat(RealConfig.categoryExcludeKeywords()).containsExactly("cooler", "쿨러", "fan", "팬",
+                "thermal paste", "써멀", "메인보드", "motherboard", "케이스", "파워");
+    }
+
+    /** 부품 · 주변기기 검색어는 CPU · 그래픽카드 단어가 있어도 카테고리로 판정하지 않음 */
+    @Test
+    void excludeKeyword_blocksCategory() {
+        assertThat(name("cpu cooler")).isNull();
+        assertThat(name("CPU Coolers")).isNull();                   // 복수형
+        assertThat(name("라이젠 쿨러")).isNull();
+        assertThat(name("cpu쿨러")).isNull();                       // 한글은 붙어 있어도
+        assertThat(name("rtx 4090 fan")).isNull();
+        assertThat(name("그래픽카드 팬 교체")).isNull();
+        assertThat(name("cpu thermal paste")).isNull();
+        assertThat(name("cpu thermalpaste")).isNull();             // 띄어쓰기 없어도
+        assertThat(name("써멀구리스 cpu")).isNull();
+        assertThat(name("메인보드 cpu 세트")).isNull();
+        assertThat(name("ryzen motherboard combo")).isNull();
+        assertThat(name("그래픽카드 케이스")).isNull();
+        assertThat(name("글카 파워 추천")).isNull();
+        // 영어로 바꾼 검색어 쪽에만 있어도 제외
+        assertThat(name("글카 식히는 거", "graphics card cooler")).isNull();
+    }
+
+    /** 영문 제외 단어도 단어 경계: fanless · coolermaster 같은 다른 단어 속에 있으면 제외하지 않음 */
+    @Test
+    void excludeKeyword_latinNeedsWordBoundary() {
+        assertThat(name("fanless rtx 3050")).isEqualTo("그래픽카드");
+        assertThat(name("cpu coolermaster")).isEqualTo("CPU");
+        assertThat(name("cpu")).isEqualTo("CPU");
+    }
+
+    @Test
+    void noExcludeKeywords_detectsAsBefore() {
+        CategoryCatalog plain = new CategoryCatalog(null, List.of());
+        plain.use(List.of(new KeywordRow("cpu", CPU, "CPU")), List.of());
+        assertThat(plain.detect("cpu cooler")).isPresent();
     }
 }

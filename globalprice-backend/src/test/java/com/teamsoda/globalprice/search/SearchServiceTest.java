@@ -51,6 +51,7 @@ import com.teamsoda.globalprice.source.MallSource;
 import com.teamsoda.globalprice.source.MallSource.SearchOptions;
 import com.teamsoda.globalprice.source.SourceException;
 import com.teamsoda.globalprice.source.SourceGuard;
+import com.teamsoda.globalprice.support.RealConfig;
 import com.teamsoda.globalprice.support.TestProps;
 
 /** 가짜 소스 3개로 검색 서비스 검증 (DB 없음: 저장은 가짜 CatalogService) */
@@ -92,7 +93,7 @@ class SearchServiceTest {
     FakeSource b = new FakeSource("B");
     FakeSource c = new FakeSource("C");
     SearchService service;
-    CategoryCatalog categories = new CategoryCatalog(null);
+    CategoryCatalog categories = new CategoryCatalog(null, RealConfig.categoryExcludeKeywords());
 
     @BeforeEach
     void setUp() {
@@ -333,6 +334,20 @@ class SearchServiceTest {
 
         service.search(req("cpu case"));
         assertThat(a.lastOptions.categoryIds()).isEmpty();
+    }
+
+    /** application.yml category.exclude-keywords (쿨러 · 메인보드 등): 카테고리 번호를 붙이지 않고 그냥 검색 */
+    @Test
+    void excludeKeyword_query_sendsNoCategoryIds() {
+        service.search(req("cpu 쿨러"));
+        assertThat(a.lastOptions.categoryIds()).isEmpty();
+        assertThat(b.lastOptions.categoryIds()).isEmpty();
+        service.search(req("cpu cooler"));
+        assertThat(a.lastOptions.categoryIds()).isEmpty();
+        service.search(req("글카 파워"));
+        assertThat(a.lastOptions.categoryIds()).isEmpty();
+        service.search(req("cpu"));
+        assertThat(a.lastOptions.categoryIds()).containsExactly("164");
     }
 
     /** 같은 검색어라도 카테고리 번호가 다르면 캐시를 나눈다 (번호 없이 받은 결과를 다시 쓰지 않음) */
