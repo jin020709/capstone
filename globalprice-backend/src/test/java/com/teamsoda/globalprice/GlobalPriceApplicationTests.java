@@ -103,6 +103,30 @@ class GlobalPriceApplicationTests extends IntegrationTestBase {
         org.assertj.core.api.Assertions.assertThat(gpu.idsFor(ebay)).containsExactly("27386");
     }
 
+    /** 상세검색 항목: 표는 DB(11_migration_008)에서 읽고, 다시 저장하면 AUTO 만 바뀌고 MANUAL 은 남는다 */
+    @Test
+    void partSpecs_replaceAutoKeepManual(
+            @org.springframework.beans.factory.annotation.Autowired com.teamsoda.globalprice.catalog.PartSpecService specs) {
+        specs.reload();
+        jdbc.update("INSERT INTO products (product_name) VALUES (?)", unique("spec-it "));
+        Long id = jdbc.queryForObject("SELECT MAX(product_id) FROM products", Long.class);
+        jdbc.update("INSERT INTO product_specs (product_id, spec_key, spec_value, source) VALUES (?, 'maker', 'MSI', 'MANUAL')", id);
+        try {
+            specs.saveFor(id, "ASUS TUF GeForce RTX 5070 Ti 16GB");
+            specs.saveFor(id, "ASUS TUF GeForce RTX 5070 Ti 16GB");   // 두 번 저장해도 중복 없음
+            var rows = jdbc.queryForList(
+                    "SELECT spec_key, spec_value, source FROM product_specs WHERE product_id = ? ORDER BY spec_key", id);
+            org.assertj.core.api.Assertions.assertThat(rows).extracting(r -> r.get("spec_key") + "=" + r.get("spec_value")
+                    + "/" + r.get("source")).containsExactlyInAnyOrder("maker=MSI/MANUAL", "chipMaker=NVIDIA/AUTO",
+                    "series=지포스 RTX 50/AUTO", "chip=RTX 5070 Ti/AUTO", "memory=16GB/AUTO");
+            org.assertj.core.api.Assertions.assertThat(jdbc.queryForObject(
+                    "SELECT value_rank FROM product_specs WHERE product_id = ? AND spec_key = 'chip'",
+                    java.math.BigDecimal.class, id)).isEqualByComparingTo("5070.5");
+        } finally {
+            jdbc.update("DELETE FROM products WHERE product_id = ?", id);   // product_specs 는 CASCADE
+        }
+    }
+
     @Test
     void home_listsEvents() throws Exception {
         mvc.perform(get("/api/home")).andExpect(status().isOk())
