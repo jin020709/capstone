@@ -28,6 +28,7 @@ import com.teamsoda.globalprice.catalog.Offers.PriceStatus;
 import com.teamsoda.globalprice.catalog.Offers.PricedOffer;
 import com.teamsoda.globalprice.catalog.Offers.ProductGroup;
 import com.teamsoda.globalprice.catalog.OutlierService;
+import com.teamsoda.globalprice.catalog.SearchHits;
 import com.teamsoda.globalprice.catalog.ViewFactory;
 import com.teamsoda.globalprice.catalog.Views.ProductSummary;
 import com.teamsoda.globalprice.catalog.Views.RatesView;
@@ -95,14 +96,16 @@ public class SearchService {
     private final ResultFilter filter;
     private final SpecFacets specs;
     private final RelatedKeywords related;
+    private final SearchHits hits;
     private final Duration sourceTimeout;
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
 
     public SearchService(QueryNormalizer normalizer, MallDirectory malls, SourceCaller caller, OfferPricer pricer,
                          ProductGrouper grouper, OutlierService outliers, ViewFactory views,
                          CategoryCatalog categories, ResultFilter filter, SpecFacets specs,
-                         RelatedKeywords related, GlobalPriceProperties props) {
+                         RelatedKeywords related, SearchHits hits, GlobalPriceProperties props) {
         this.related = related;
+        this.hits = hits;
         this.categories = categories;
         this.specs = specs;
         this.filter = filter;
@@ -198,6 +201,8 @@ public class SearchService {
         int totalPages = (int) ((total + size - 1) / size);
         List<ProductSummary> items = groups.stream().skip((long) page * size).limit(size)
                 .map(g -> views.summary(g, ctx, null, null, 3)).toList();
+        // 인기 상품용 노출 수: 이번 페이지에 나온 상품마다 오늘 +1 (메모리에만 더하고 몇 초마다 모아서 저장)
+        hits.record(items.stream().map(ProductSummary::id).toList());
 
         RatesView rates = views.rates(ctx.fx());
         boolean fromCache = !results.isEmpty() && results.stream()

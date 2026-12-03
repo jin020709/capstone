@@ -167,6 +167,40 @@ class GlobalPriceApplicationTests extends IntegrationTestBase {
                 "CPU 쿨러", "메인보드");
     }
 
+    /** 인기 상품: 노출 수는 모아서 저장(있으면 증가), 최근 7일(오늘 포함) 노출 합계가 판매처 수보다 먼저 */
+    @Test
+    void searchHits_upsert_andPopularOrder(
+            @org.springframework.beans.factory.annotation.Autowired com.teamsoda.globalprice.catalog.SearchHits hits,
+            @org.springframework.beans.factory.annotation.Autowired com.teamsoda.globalprice.catalog.PopularProducts popular,
+            @org.springframework.beans.factory.annotation.Autowired java.time.Clock clock) {
+        // 판매처가 가장 적은 상품
+        Long id = jdbc.queryForObject("SELECT mp.product_id FROM mall_products mp"
+                + " JOIN mall_product_variants v ON v.mall_product_id = mp.mall_product_id"
+                + " GROUP BY mp.product_id ORDER BY COUNT(DISTINCT mp.mall_id), mp.product_id LIMIT 1", Long.class);
+        java.time.LocalDate today = java.time.LocalDate.now(clock);
+        try {
+            hits.record(java.util.List.of(id));
+            hits.flush();
+            hits.record(java.util.List.of(id, id));   // 같은 호출 안 중복은 1
+            hits.flush();
+            org.assertj.core.api.Assertions.assertThat(jdbc.queryForObject(
+                    "SELECT hits FROM product_search_hits WHERE product_id = ? AND hit_date = ?", Integer.class,
+                    id, today)).isEqualTo(2);
+
+            // 8일 전 기록은 합계에 안 들어감
+            jdbc.update("INSERT INTO product_search_hits (product_id, hit_date, hits) VALUES (?, ?, 1000000)",
+                    id, today.minusDays(7));
+            org.assertj.core.api.Assertions.assertThat(popular.candidateIds(1)).doesNotContain(id);
+
+            // 6일 전(7일 범위의 첫날)은 들어감 → 판매처가 가장 적어도 맨 앞
+            jdbc.update("INSERT INTO product_search_hits (product_id, hit_date, hits) VALUES (?, ?, 1000000)",
+                    id, today.minusDays(6));
+            org.assertj.core.api.Assertions.assertThat(popular.candidateIds(10)).first().isEqualTo(id);
+        } finally {
+            jdbc.update("DELETE FROM product_search_hits WHERE product_id = ?", id);
+        }
+    }
+
     @Test
     void home_listsEvents() throws Exception {
         mvc.perform(get("/api/home")).andExpect(status().isOk())

@@ -37,6 +37,8 @@ class InfoControllerHomeTest {
     private final RuleRepository rules = mock(RuleRepository.class);
     private final OfferPricer pricer = mock(OfferPricer.class);
     private final ViewFactory views = mock(ViewFactory.class);
+    private final com.teamsoda.globalprice.catalog.PopularProducts popular =
+            mock(com.teamsoda.globalprice.catalog.PopularProducts.class);
     private InfoController controller;
 
     @BeforeEach
@@ -45,7 +47,7 @@ class InfoControllerHomeTest {
         when(rules.categoryNames()).thenReturn(List.of("PC부품"));
         when(views.event(any(), anyMap())).thenAnswer(inv -> view(inv.getArgument(0)));
         controller = new InfoController(mock(ExchangeRateService.class), rules, pricer, views,
-                TestProps.props("http://localhost", Duration.ofSeconds(1)));
+                TestProps.props("http://localhost", Duration.ofSeconds(1)), popular);
     }
 
     @Test
@@ -93,5 +95,18 @@ class InfoControllerHomeTest {
         return new EventView(e.id(), e.id(), "ebay", e.mallId(), "eBay US", e.eventName(), e.eventType().name(),
                 e.startAt().toLocalDate(), e.endAt().toLocalDate(), e.startAt(), e.endAt(), null, null, null, null,
                 null, null, null, null);
+    }
+
+    /** 인기 상품: PopularProducts 의 10개를 그대로 (검색 결과와 같은 ProductSummary) */
+    @Test
+    void popular_topTenProducts() {
+        when(rules.activeEventsOverlapping(TODAY, WINDOW_END)).thenReturn(List.of());
+        when(rules.nextActiveEventStartingFrom(TODAY)).thenReturn(Optional.empty());
+        var item = new com.teamsoda.globalprice.catalog.Views.ProductSummary(7, "RTX 5070", null, null, null,
+                "https://img/1.jpg", null, null, null, null, List.of("최저가"), 3, 900_000L, 950_000L, "eBay US",
+                List.of(), List.of());
+        when(popular.top(10)).thenReturn(List.of(item));
+
+        assertThat(controller.home().popular()).containsExactly(item);
     }
 }

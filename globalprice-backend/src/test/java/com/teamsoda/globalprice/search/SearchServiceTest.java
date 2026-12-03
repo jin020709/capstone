@@ -99,6 +99,8 @@ class SearchServiceTest {
     /** 상품명 → 상세검색 항목 (가짜 product_specs) */
     final Map<String, Map<String, List<SpecFilter.SpecValue>>> specsByTitle = new java.util.concurrent.ConcurrentHashMap<>();
     RelatedKeywords related = new RelatedKeywords(null);
+    final JdbcTemplateStub hitsDb = new JdbcTemplateStub();
+    com.teamsoda.globalprice.catalog.SearchHits hits;
     SpecFacets specFacets = new SpecFacets(null) {
         @Override
         public Map<Long, Map<String, List<SpecFilter.SpecValue>>> specsOf(java.util.Collection<Long> ids) {
@@ -163,7 +165,8 @@ class SearchServiceTest {
                         new CategoryCatalog.SourceIdRow(11, 2, "70803003")));
         service = new SearchService(new QueryNormalizer(Map.of("아이폰", "iphone")), directory, caller, pricer,
                 new SameProductGrouper(), outliers, new ViewFactory(directory, props), categories,
-                new ResultFilter(props), specFacets, related, props);
+                new ResultFilter(props), specFacets, related,
+                hits = new com.teamsoda.globalprice.catalog.SearchHits(hitsDb, clock), props);
         // 연관 검색어: CPU(11) 2개, 그래픽카드(12) 1개
         related.use(List.of(new RelatedKeywords.Row(11, "라이젠 9800X3D"), new RelatedKeywords.Row(11, "CPU 쿨러"),
                 new RelatedKeywords.Row(12, "RTX 5070")));
@@ -473,5 +476,44 @@ class SearchServiceTest {
         assertThat(service.search(req("아이폰 17")).relatedKeywords()).isEmpty();
         // 제외 단어(쿨러)가 있으면 카테고리가 아님 → 빈 배열
         assertThat(service.search(req("cpu 쿨러")).relatedKeywords()).isEmpty();
+    }
+
+    // ---------- 인기 상품용 노출 수 ----------
+
+    /** batchUpdate 로 저장된 행만 모으는 가짜 JdbcTemplate */
+    static class JdbcTemplateStub extends org.springframework.jdbc.core.JdbcTemplate {
+        final List<Object[]> saved = new java.util.concurrent.CopyOnWriteArrayList<>();
+        volatile boolean fail;
+
+        @Override
+        public int[] batchUpdate(String sql, List<? extends Object[]> batchArgs) {
+            if (fail) throw new org.springframework.dao.DataAccessResourceFailureException("db down");
+            saved.addAll(batchArgs);
+            return new int[batchArgs.size()];
+        }
+    }
+
+    @Test
+    void search_recordsHitsForProductsOnPage_savedLaterInOneBatch() {
+        cpuOffers();
+        SearchResponse r = service.search(req("cpu", 2));
+        assertThat(hitsDb.saved).isEmpty();   // 검색 중에는 DB 에 쓰지 않음
+        hits.flush();
+        assertThat(hitsDb.saved).extracting(row -> (Long) row[0])
+                .containsExactlyInAnyOrderElementsOf(r.items().stream().map(ProductSummary::id).toList());
+        assertThat(hitsDb.saved).allSatisfy(row -> {
+            assertThat(row[1]).isEqualTo(NOW.toLocalDate());
+            assertThat(row[2]).isEqualTo(1);
+        });
+    }
+
+    @Test
+    void hitSaveFailure_doesNotAffectSearch() {
+        cpuOffers();
+        hitsDb.fail = true;
+        SearchResponse r = service.search(req("cpu"));
+        hits.flush();
+        assertThat(r.totalElements()).isEqualTo(5);
+        assertThat(service.search(req("cpu")).items()).hasSize(5);
     }
 }

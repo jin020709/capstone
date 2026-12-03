@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.teamsoda.globalprice.catalog.OfferPricer;
+import com.teamsoda.globalprice.catalog.PopularProducts;
 import com.teamsoda.globalprice.catalog.ViewFactory;
 import com.teamsoda.globalprice.catalog.Views.EventView;
 import com.teamsoda.globalprice.catalog.Views.ProductSummary;
@@ -50,9 +51,11 @@ public class InfoController {
     private final OfferPricer pricer;
     private final ViewFactory views;
     private final GlobalPriceProperties props;
+    private final PopularProducts popular;
 
     public InfoController(ExchangeRateService rates, RuleRepository rules, OfferPricer pricer, ViewFactory views,
-                          GlobalPriceProperties props) {
+                          GlobalPriceProperties props, PopularProducts popular) {
+        this.popular = popular;
         this.rates = rates;
         this.rules = rules;
         this.pricer = pricer;
@@ -74,10 +77,11 @@ public class InfoController {
 
     /** 홈 행사 기간: 오늘부터 며칠 뒤까지 (그날 끝까지 포함) */
     static final int EVENT_WINDOW_DAYS = 30;
+    static final int POPULAR_SIZE = 10;
 
     /**
      * 오늘 0시 ~ 30일 뒤 23:59:59 와 기간이 겹치는 활성 행사 (진행 중인 행사 포함).
-     * 그 기간에 하나도 없으면 오늘 이후 가장 가까운 예정 행사 1건. 인기 상품은 1차 제외(빈 배열)
+     * 그 기간에 하나도 없으면 오늘 이후 가장 가까운 예정 행사 1건. 인기 상품은 최근 7일 검색 노출 수 → 판매처 수 순 10개 ({@link PopularProducts})
      */
     @GetMapping("/home")
     public HomeResponse home() {
@@ -87,6 +91,7 @@ public class InfoController {
         List<StoreEvent> found = rules.activeEventsOverlapping(from, to);
         if (found.isEmpty()) found = rules.nextActiveEventStartingFrom(from).stream().toList();
         List<EventView> events = found.stream().map(e -> views.event(e, ctx.malls())).toList();
-        return new HomeResponse(rules.categoryNames(), props.home().hotKeywords(), events, events, List.of());
+        return new HomeResponse(rules.categoryNames(), props.home().hotKeywords(), events, events,
+                popular.top(POPULAR_SIZE));
     }
 }
