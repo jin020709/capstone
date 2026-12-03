@@ -48,8 +48,10 @@
       U.$('#eventList').innerHTML = events.length ? events.map(function (e) {
         // 행사 카드: 목업은 예시 검색으로, 실제 서버는 쇼핑몰 행사 페이지(url)가 있으면 새 탭으로, 없으면 그 쇼핑몰 행사 상품 검색
         var live = !GP.config.USE_MOCK;
-        var href = !live ? 'search.html?q=' + encodeURIComponent(first || '러닝화') + '&benefits=event'
-          : (e.url && /^https?:\/\//.test(e.url) ? e.url : 'search.html?q=' + encodeURIComponent(first) + '&benefits=event' + (known(e.storeId) ? '&stores=' + encodeURIComponent(e.storeId) : ''));
+        // 검색어: 행사 이름에 카테고리(PC부품 등)가 있으면 그걸로, 없으면 첫 인기 검색어
+        var q = eventQuery(e, d.categories || [], first);
+        var href = !live ? 'search.html?q=' + encodeURIComponent(q || '러닝화') + '&benefits=event'
+          : (e.url && /^https?:\/\//.test(e.url) ? e.url : 'search.html?q=' + encodeURIComponent(q) + '&benefits=event' + (known(e.storeId) ? '&stores=' + encodeURIComponent(e.storeId) : ''));
         var ext = live && href.indexOf('http') === 0 ? ' target="_blank" rel="noopener"' : '';
         return '<div class="card event-card"><a class="event-link" href="' + U.esc(href) + '"' + ext + '>' +
           '<div style="display:flex;gap:10px;align-items:center">' + (e.mark ? '<span class="mark">' + U.esc(e.mark) + '</span>' : '') +
@@ -59,17 +61,26 @@
           (e.tag ? '<span class="chip" style="align-self:flex-start;font-size:12px">' + U.esc(e.tag) + '</span>' : '') + '</a>' +
           U.eventAlerts.buttonsHTML(e) + '</div>';
       }).join('') : U.stateHTML('empty', '이번 달에 등록된 행사가 아직 없어요.');
-      // 인기 상품은 1차 범위 밖이라 서버가 빈 배열을 줌 → 빈 제목만 남지 않게 영역을 숨김
-      var popular = d.popular || [];
-      U.$('#popularSection').classList.toggle('hidden', !popular.length);
-      U.$('#popularList').innerHTML = popular.map(productCard).join('');
+      // 인기 상품 순위 칸은 팀 회의(12/3)에서 메인에서 빼기로 함 (검색 노출 기준이라 부속품 · 굿즈가 섞임)
     }).catch(function (e) {
-      U.$('#popularList').innerHTML = U.errorHTML(e, 'homeRetry');
+      U.$('#eventList').innerHTML = U.errorHTML(e, 'homeRetry');
       var r = U.$('#homeRetry'); if (r) r.addEventListener('click', loadHome);
     });
   }
 
+  // 행사 카드 검색어: 행사 이름 · 혜택에 카테고리 이름이 들어 있으면 그 카테고리로 (예: '연말 PC부품 쿠폰' → PC부품)
+  function eventQuery(e, cats, fallback) {
+    var text = (e.name || '') + ' ' + (e.benefit || '') + ' ' + (e.tag || '');
+    for (var i = 0; i < cats.length; i++) {
+      var c = String(cats[i]).split(' · ')[0];
+      if (c && text.indexOf(c) > -1) return c;
+    }
+    return fallback;
+  }
+
   document.addEventListener('DOMContentLoaded', function () {
+    var m = U.$('#heroMonth');
+    if (m) m.textContent = (new Date().getMonth() + 1) + '월 직구 시즌';
     renderLoginBox();
     GP.api.ready.then(renderLoginBox); // 서버 세션 확인 후 다시 그림
     loadHome();
