@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -46,7 +47,7 @@ import jakarta.annotation.PreDestroy;
 /**
  * 검색 (명세서 2-1 · 6-2) 흐름만 둔다: 검색어 정규화 → 소스 동시 호출(가상 스레드) → 걸러내기 · 저장 → 모델코드 일치
  * → 계산 → 묶기 → 이상 가격({@link OutlierService}) → 필터 → 정렬({@link SearchRanker}) → 체크표({@link FacetBuilder})
- * → 페이지. 일부 소스 실패는 200 + sources 상태로 응답한다.
+ * → 상세검색({@link SpecFilter}, CPU · 그래픽카드) → 페이지. 일부 소스 실패는 200 + sources 상태로 응답한다.
  */
 @Service
 public class SearchService {
@@ -79,7 +80,7 @@ public class SearchService {
                                  List<ProductSummary> items, List<SourceStatusView> sources, int page, int size,
                                  long totalElements, int totalPages, boolean fromCache, int limitedToTopN,
                                  List<String> suggestions, List<String> modelCodes, int modelCodeExcluded,
-                                 Facets facets) {
+                                 Facets facets, List<SpecFilter.FacetGroup> facetGroups) {
     }
 
     private final QueryNormalizer normalizer;
@@ -91,13 +92,16 @@ public class SearchService {
     private final ViewFactory views;
     private final CategoryCatalog categories;
     private final ResultFilter filter;
+    private final SpecFacets specs;
     private final Duration sourceTimeout;
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
 
     public SearchService(QueryNormalizer normalizer, MallDirectory malls, SourceCaller caller, OfferPricer pricer,
                          ProductGrouper grouper, OutlierService outliers, ViewFactory views,
-                         CategoryCatalog categories, ResultFilter filter, GlobalPriceProperties props) {
+                         CategoryCatalog categories, ResultFilter filter, SpecFacets specs,
+                         GlobalPriceProperties props) {
         this.categories = categories;
+        this.specs = specs;
         this.filter = filter;
         this.normalizer = normalizer;
         this.malls = malls;
@@ -120,6 +124,13 @@ public class SearchService {
     }
 
     public SearchResponse search(SearchRequest req, FacetFilter facetFilter) {
+        return search(req, facetFilter, Map.of());
+    }
+
+    /**
+     * @param specFilter 상세검색 선택 (f.&lt;key&gt;=값1|값2): 항목 키 → 값들. 카테고리로 판정된 검색에서만 쓴다
+     */
+    public SearchResponse search(SearchRequest req, FacetFilter facetFilter, Map<String, Set<String>> specFilter) {
         QueryNormalizer.Query query = normalizer.normalize(req.q());
         OfferPricer.Context ctx = pricer.context();
 
@@ -164,7 +175,9 @@ public class SearchService {
 
         // 4-1. 상단 체크표: 체크 전 결과로 칸을 만들고, 체크한 값으로 거른다
         FacetBuilder.Result faceted = FacetBuilder.apply(all, facetFilter);
-        List<ProductGroup> groups = faceted.groups();
+        // 4-2. 상세검색 (CPU · 그래픽카드): 페이지 나누기 전에 거르고, 개수는 거르기 전 결과 전체 기준
+        SpecFilter.Result specResult = specFilter(category, faceted.groups(), specFilter);
+        List<ProductGroup> groups = specResult.groups();
 
         boolean anyOk = results.stream().anyMatch(r -> r.status() == CallStatus.ok);
         // 호출한 소스가 하나도 없으면(필터로 고른 판매처에 연결된 API 가 없음) 오류가 아니라 빈 결과
@@ -188,7 +201,18 @@ public class SearchService {
                 .filter(r -> r.status() == CallStatus.ok).allMatch(SourceResult::fromCache) && anyOk;
         return new SearchResponse(query.normalized(), query.sourceQuery(), total, rates.updatedAt(), items, statuses,
                 page, size, total, totalPages, fromCache, caller.perSourceLimit(),
-                total == 0 ? suggestions(query) : List.of(), codes, codeExcluded, faceted.facets());
+                total == 0 ? suggestions(query) : List.of(), codes, codeExcluded, faceted.facets(),
+                specResult.facetGroups());
+    }
+
+    /** 카테고리가 아니면 거르지 않고 칸도 없음 */
+    private SpecFilter.Result specFilter(CategoryCatalog.Match category, List<ProductGroup> groups,
+                                         Map<String, Set<String>> selected) {
+        if (category == null) return new SpecFilter.Result(List.of(), groups);
+        List<SpecFilter.SpecKey> keys = specs.keysFor(category.category().id());
+        if (keys.isEmpty() || groups.isEmpty()) return new SpecFilter.Result(List.of(), groups);
+        var values = specs.specsOf(groups.stream().map(ProductGroup::productId).toList());
+        return SpecFilter.apply(groups, keys, values, selected == null ? Map.of() : selected);
     }
 
     /**

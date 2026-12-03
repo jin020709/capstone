@@ -127,6 +127,33 @@ class GlobalPriceApplicationTests extends IntegrationTestBase {
         }
     }
 
+    /** 상세검색: 항목 키는 category_spec_keys(sort_order 순), 값은 product_specs 에서 읽는다 */
+    @Test
+    void specFacets_fromDatabase(
+            @org.springframework.beans.factory.annotation.Autowired com.teamsoda.globalprice.search.SpecFacets facets,
+            @org.springframework.beans.factory.annotation.Autowired com.teamsoda.globalprice.search.CategoryCatalog categories) {
+        facets.reload();
+        categories.reload();
+        long cpu = categories.detect("cpu").orElseThrow().category().id();
+        org.assertj.core.api.Assertions.assertThat(facets.keysFor(cpu))
+                .extracting(k -> k.key() + ":" + k.label())
+                .containsExactly("maker:제조사", "code:코드 네임", "series:CPU 시리즈", "kind:CPU 종류",
+                        "socket:소켓 구분", "cores:코어 수", "threads:스레드 수", "igpu:내장그래픽");
+
+        jdbc.update("INSERT INTO products (product_name) VALUES (?)", unique("facet-it "));
+        Long id = jdbc.queryForObject("SELECT MAX(product_id) FROM products", Long.class);
+        try {
+            jdbc.update("INSERT INTO product_specs (product_id, spec_key, spec_value, value_rank) VALUES (?, 'code', '그래니트 릿지 (2024)', 2024)", id);
+            jdbc.update("INSERT INTO product_specs (product_id, spec_key, spec_value) VALUES (?, 'socket', 'AMD(소켓AM5)')", id);
+            var specs = facets.specsOf(java.util.List.of(id, -1L)).get(id);
+            org.assertj.core.api.Assertions.assertThat(specs).containsOnlyKeys("code", "socket");
+            org.assertj.core.api.Assertions.assertThat(specs.get("code").getFirst().rank()).isEqualByComparingTo("2024");
+            org.assertj.core.api.Assertions.assertThat(specs.get("socket").getFirst().rank()).isNull();
+        } finally {
+            jdbc.update("DELETE FROM products WHERE product_id = ?", id);
+        }
+    }
+
     @Test
     void home_listsEvents() throws Exception {
         mvc.perform(get("/api/home")).andExpect(status().isOk())

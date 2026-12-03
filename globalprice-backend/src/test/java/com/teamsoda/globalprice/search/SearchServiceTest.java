@@ -94,6 +94,21 @@ class SearchServiceTest {
     FakeSource c = new FakeSource("C");
     SearchService service;
     CategoryCatalog categories = new CategoryCatalog(null, RealConfig.categoryExcludeKeywords());
+    /** 저장된 상품 ID → 상품명 (가짜 저장이 채움) */
+    final Map<Long, String> savedTitles = new java.util.concurrent.ConcurrentHashMap<>();
+    /** 상품명 → 상세검색 항목 (가짜 product_specs) */
+    final Map<String, Map<String, List<SpecFilter.SpecValue>>> specsByTitle = new java.util.concurrent.ConcurrentHashMap<>();
+    SpecFacets specFacets = new SpecFacets(null) {
+        @Override
+        public Map<Long, Map<String, List<SpecFilter.SpecValue>>> specsOf(java.util.Collection<Long> ids) {
+            Map<Long, Map<String, List<SpecFilter.SpecValue>>> out = new java.util.HashMap<>();
+            for (Long id : ids) {
+                var s = specsByTitle.get(savedTitles.get(id));
+                if (s != null) out.put(id, s);
+            }
+            return out;
+        }
+    };
 
     @BeforeEach
     void setUp() {
@@ -127,6 +142,7 @@ class SearchServiceTest {
             List<OfferData> out = new ArrayList<>();
             for (MallSource.MallOffer o : offers) {
                 long id = ids.incrementAndGet();
+                savedTitles.put(id, o.title());
                 // 실제 저장과 같은 팩토리 (출발국 · 색상 계산 포함)
                 out.add(OfferData.of(o, new com.teamsoda.globalprice.catalog.CatalogRepository.SavedIds(
                         id, id, id, o.title(), null), mallId, malls.get(mallId).countryCode(), NOW));
@@ -146,7 +162,10 @@ class SearchServiceTest {
                         new CategoryCatalog.SourceIdRow(11, 2, "70803003")));
         service = new SearchService(new QueryNormalizer(Map.of("아이폰", "iphone")), directory, caller, pricer,
                 new SameProductGrouper(), outliers, new ViewFactory(directory, props), categories,
-                new ResultFilter(props), props);
+                new ResultFilter(props), specFacets, props);
+        // CPU(11) 항목: 제조사 · 소켓
+        specFacets.use(List.of(new SpecFacets.KeyRow(11, "maker", "제조사"),
+                new SpecFacets.KeyRow(11, "socket", "소켓 구분")));
     }
 
     static MallSource.MallOffer offer(String id, String title, String usd, String shipping,
@@ -360,5 +379,78 @@ class SearchServiceTest {
         service.search(req("cpu"));
         assertThat(a.calls.get()).isEqualTo(before + 1);
         assertThat(a.lastOptions.categoryIds()).containsExactly("999");
+    }
+
+    // ---------- 상세검색 (f.<key>, facetGroups) ----------
+
+    void cpuOffers() {
+        a.behavior = () -> List.of(
+                offer("c1", "AMD Ryzen 7 9700X cpu", "300", "0", MallSource.StockStatus.IN_STOCK),
+                offer("c2", "AMD Ryzen 9 9950X cpu", "500", "0", MallSource.StockStatus.IN_STOCK),
+                offer("c3", "AMD Ryzen 5 9600X cpu", "200", "0", MallSource.StockStatus.IN_STOCK),
+                offer("c4", "Intel Core Ultra 9 285K cpu", "550", "0", MallSource.StockStatus.IN_STOCK),
+                offer("c5", "Intel Core i9 14900K cpu", "450", "0", MallSource.StockStatus.IN_STOCK));
+        cpuSpec("AMD Ryzen 7 9700X cpu", "AMD", "AMD(소켓AM5)");
+        cpuSpec("AMD Ryzen 9 9950X cpu", "AMD", "AMD(소켓AM5)");
+        cpuSpec("AMD Ryzen 5 9600X cpu", "AMD", "AMD(소켓AM5)");
+        cpuSpec("Intel Core Ultra 9 285K cpu", "인텔", "인텔(소켓1851)");
+        cpuSpec("Intel Core i9 14900K cpu", "인텔", "인텔(소켓1700)");
+    }
+
+    void cpuSpec(String title, String maker, String socket) {
+        specsByTitle.put(title, Map.of("maker", List.of(new SpecFilter.SpecValue(maker, null)),
+                "socket", List.of(new SpecFilter.SpecValue(socket, null))));
+    }
+
+    static SearchRequest req(String q, int size) {
+        return new SearchRequest(q, Set.of(), Set.of(), null, null, false, false, false, false, false, Sort.price_asc,
+                0, size);
+    }
+
+    @Test
+    void categoryQuery_returnsFacetGroups_countsWholeResultNotPage() {
+        cpuOffers();
+        SearchResponse r = service.search(req("cpu", 2), FacetBuilder.FacetFilter.NONE, Map.of());
+        assertThat(r.items()).hasSize(2);
+        assertThat(r.totalElements()).isEqualTo(5);
+        assertThat(r.facetGroups()).extracting(SpecFilter.FacetGroup::key).containsExactly("maker", "socket");
+        assertThat(r.facetGroups().get(0).label()).isEqualTo("제조사");
+        assertThat(r.facetGroups().get(1).options()).extracting(v -> v.value() + "=" + v.count())
+                .containsExactly("AMD(소켓AM5)=3", "인텔(소켓1700)=1", "인텔(소켓1851)=1");
+    }
+
+    @Test
+    void specFilter_appliedBeforePaging_totalsFollowFilter() {
+        cpuOffers();
+        SearchResponse r = service.search(req("cpu", 2), FacetBuilder.FacetFilter.NONE,
+                Map.of("socket", Set.of("AMD(소켓AM5)", "인텔(소켓1851)")));
+        assertThat(r.total()).isEqualTo(4);
+        assertThat(r.totalElements()).isEqualTo(4);
+        assertThat(r.totalPages()).isEqualTo(2);
+        assertThat(r.items()).hasSize(2);
+
+        // 다른 항목끼리는 AND: 소켓(AM5 | 1851) + 제조사 인텔 → 285K 하나
+        SearchResponse and = service.search(req("cpu", 20), FacetBuilder.FacetFilter.NONE,
+                Map.of("socket", Set.of("AMD(소켓AM5)", "인텔(소켓1851)"), "maker", Set.of("인텔")));
+        assertThat(and.items()).extracting(ProductSummary::name).containsExactly("Intel Core Ultra 9 285K cpu");
+        assertThat(and.totalPages()).isEqualTo(1);
+        // 소켓 개수는 소켓 선택을 빼고 제조사(인텔)만 적용, 제조사 개수는 소켓 선택만 적용
+        assertThat(and.facetGroups().get(1).options()).extracting(v -> v.value() + "=" + v.count())
+                .containsExactly("인텔(소켓1700)=1", "인텔(소켓1851)=1", "AMD(소켓AM5)=0");
+        assertThat(and.facetGroups().get(0).options()).extracting(v -> v.value() + "=" + v.count())
+                .containsExactly("AMD=3", "인텔=1");
+    }
+
+    @Test
+    void nonCategoryQuery_emptyFacetGroups_andSpecFilterIgnored() {
+        a.behavior = () -> List.of(offer("a1", "iPhone 17", "120", "0", MallSource.StockStatus.IN_STOCK),
+                offer("a2", "iPhone 17 Pro", "100", "0", MallSource.StockStatus.IN_STOCK));
+        specsByTitle.put("iPhone 17", Map.of("socket", List.of(new SpecFilter.SpecValue("AMD(소켓AM5)", null))));
+        SearchResponse r = service.search(req("아이폰 17"), FacetBuilder.FacetFilter.NONE,
+                Map.of("socket", Set.of("AMD(소켓AM5)")));
+        assertThat(r.facetGroups()).isEmpty();
+        assertThat(r.totalElements()).isEqualTo(2);
+        // 기존 두 인자 호출도 그대로 (빈 배열)
+        assertThat(service.search(req("아이폰 17")).facetGroups()).isEmpty();
     }
 }
