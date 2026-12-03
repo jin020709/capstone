@@ -61,6 +61,9 @@ globalprice:
       s-pen, "s pen", stylus, fidget, clicker, ornament, "custom dock",
       assembly, "screen assembly", "inner screen", "inner oled", stencil, reballing, "essential kit", "ultra kit", "protection kit", "watch band", "band for", "ultra band", "titanium band", "sport band", "alpine loop", "trail loop", "ocean band", filter, "juice pack", "battery case",
       kompatibel, compatibile, zubehör, halterung, feststeller, "trigger lock", hülle, handyhülle, handytasche, tasche, coque, étui, funda, schutzfolie,
+      # 그래픽카드 본체가 아닌 것 (쉘 · 팬 개조품 · PCB 없는 매물 · 브래킷 · 라이저). fan cover 는 cover, shell only 는 shell,
+      # box only · empty box 는 ResultFilter.BOX_ONLY 가 이미 거름
+      shroud, "fan mod", "팬 커버", lüfter, "no pcb", "without core", "without vram", "pcb only", backplate, bracket, riser,
       케이스, 필름, 충전기, 케이블, 보호, 거치대, 파우치, 스킨, 키캡]
     # 아래 세 목록은 정규식 (작은따옴표 안 그대로). 영문 단어 경계로 비교, 대소문자 무시
     # 미국 통신사 잠김 폰: 한국에서 개통이 안 돼 비교 대상이 아님. unlocked-keywords 가 같이 있으면 통과, 검색어에 통신사가 있으면 통과

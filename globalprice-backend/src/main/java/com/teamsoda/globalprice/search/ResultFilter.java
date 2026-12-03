@@ -38,7 +38,7 @@ public class ResultFilter {
         this(props.filter());
     }
 
-    ResultFilter(GlobalPriceProperties.Filter f) {
+    public ResultFilter(GlobalPriceProperties.Filter f) {
         this.notNew = f.notNewKeywords().stream().map(ResultFilter::pattern).toList();
         this.accessory = f.accessoryKeywords().stream().map(ResultFilter::pattern).toList();
         this.carrier = anyOf(f.carrierKeywords());
@@ -76,6 +76,18 @@ public class ResultFilter {
         if (FOR_MODEL.matcher(title).find()) return false;
         Pattern forBrand = forBrand(q);
         return forBrand == null || !forBrand.matcher(title).find();
+    }
+
+    /**
+     * 저장된 상품 이름이 본품이 아닌지 (액세서리 · 부품 키워드, 박스만 파는 표기). 검색어 없이 보는 곳(홈 인기 상품)에서 쓴다
+     */
+    public boolean notMainProduct(String title) {
+        if (title == null || title.isBlank()) return false;
+        if (BOX_ONLY.matcher(title).find()) return true;
+        for (Pattern p : accessory) {
+            if (p.matcher(title).find()) return true;
+        }
+        return false;
     }
 
     /** 검색어가 액세서리를 찾는지 ("iphone 15 case", "for poco x8 pro"). 이때는 쇼핑몰 검색을 휴대폰 범주로 좁히지 않는다 */

@@ -224,4 +224,29 @@ class QueryAndFilterTest {
         return new MallOffer("x", "DEFAULT", title, null, BigDecimal.TEN, "USD", null, condition, null, null, null,
                 StockStatus.IN_STOCK, null, null);
     }
+
+    /** 그래픽카드 본체가 아닌 매물 (application.yml accessory-keywords): 검색 결과 · 홈 인기 상품에서 빠짐 */
+    @Test
+    void gpuNonMainProducts_filtered_realConfig() {
+        ResultFilter real = new ResultFilter(com.teamsoda.globalprice.support.RealConfig.filter());
+        List<String> rejected = List.of(
+                "Gigabyte RTX 5070 Ti Modification WITH BOX NO PCB (without Core & VRAM)",
+                "MSI Shadow 3X RTX 5070 Ti GPU Shroud Fan Mod",
+                "RTX 4090 Fan Cover 3D printed", "RTX 5080 팬 커버", "Lüfter für RTX 4070",
+                "RTX 3080 PCB only", "ASUS RTX 4090 Backplate", "GPU Support Bracket RTX", "PCIe 4.0 Riser Cable",
+                "RTX 5090 empty box", "RTX 5090 box only", "RTX 4080 shell only", "RTX 4070 without VRAM");
+        for (String t : rejected) {
+            assertThat(real.accept(gpu(t), "rtx 5070 ti")).as(t).isFalse();
+            assertThat(real.notMainProduct(t)).as(t).isTrue();
+        }
+        String ok = "MSI RTX 5070 Ti Gaming Trio OC 16GB";
+        assertThat(real.accept(gpu(ok), "rtx 5070 ti")).isTrue();
+        assertThat(real.notMainProduct(ok)).isFalse();
+        assertThat(real.notMainProduct("MSI GeForce RTX 5070 Ti 16G Ventus 3X OC")).isFalse();
+    }
+
+    private static MallOffer gpu(String title) {
+        return new MallOffer("x", "DEFAULT", title, null, new BigDecimal("800"), "USD", BigDecimal.ZERO, "NEW", null,
+                null, null, StockStatus.IN_STOCK, null, null);
+    }
 }

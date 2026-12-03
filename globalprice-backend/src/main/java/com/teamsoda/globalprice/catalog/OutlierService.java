@@ -20,7 +20,8 @@ import com.teamsoda.globalprice.catalog.Offers.ProductGroup;
  * 이상 가격 판정 (명세서 4-6). 검색 · 상세 · 찜 목록 · 가격 알림 판정이 모두 이것 하나만 쓴다
  * (예전에는 화면마다 규칙이 달라 같은 상품이 검색에서는 "이상 가격", 찜 목록에서는 최저가로 나왔다).
  * <ol>
- *   <li>상품 안: 할부 · 계약금 표기, 판매처 3곳 이상이면 중간값의 1/3 미만 ({@link PriceOutliers#mark})</li>
+ *   <li>상품 안: 할부 · 계약금 표기, 판매처 3곳 이상이면 중간값의 1/3 미만 ({@link PriceOutliers#mark}),
+ *       그래픽카드는 상품가(USD)가 칩셋 하한선 미만 ({@link GpuPriceFloors}, 판매처 1곳이어도)</li>
  *   <li>같은 모델 다른 구성(용량만 다름) 2개 이상의 최저가 중간값의 1/3 미만</li>
  *   <li>다른 구성이 없으면 같은 시리즈(세대만 다름, 모델이 확실한 상품 3개 이상) 중간값의 1/5 미만</li>
  * </ol>
@@ -46,8 +47,11 @@ public class OutlierService {
     private final CatalogRepository repository;
     private final OfferPricer pricer;
     private final Pattern installment;
+    private final GpuPriceFloors gpuFloors;
 
-    public OutlierService(CatalogRepository repository, OfferPricer pricer, GlobalPriceProperties props) {
+    public OutlierService(CatalogRepository repository, OfferPricer pricer, GlobalPriceProperties props,
+                          GpuPriceFloors gpuFloors) {
+        this.gpuFloors = gpuFloors;
         this.repository = repository;
         this.pricer = pricer;
         this.installment = PriceOutliers.installmentPattern(props.outliers().installmentKeywords());
@@ -55,7 +59,11 @@ public class OutlierService {
 
     /** groups 의 이상 가격을 status=suspicious 로 표시한 새 목록 (순서 유지) */
     public List<ProductGroup> judge(List<ProductGroup> groups, OfferPricer.Context ctx) {
-        List<ProductGroup> marked = groups.stream().map(this::markWithin).toList();
+        Map<Long, java.math.BigDecimal> floors = gpuFloors == null ? Map.of()
+                : gpuFloors.floorsFor(groups.stream().map(ProductGroup::productId).toList());
+        // 하한선 먼저: 하한선 미만 판매가는 중간값 계산(비교 가능 판매처만)에도 안 들어감
+        List<ProductGroup> marked = groups.stream()
+                .map(g -> belowGpuFloor(g, floors.get(g.productId()), ctx)).map(this::markWithin).toList();
         Map<Long, Member> pool = new LinkedHashMap<>();
         // 같은 모델 다른 구성
         Set<String> families = new java.util.LinkedHashSet<>();
@@ -115,6 +123,12 @@ public class OutlierService {
         if (keys.isEmpty()) return List.of();
         return pricer.groups(repository.findByProductIds(keys.keySet()), ctx, false, Set.of()).stream()
                 .map(g -> member(markWithin(g))).toList();
+    }
+
+    /** 1단계 (그래픽카드): 상품가(USD)가 칩셋 하한선보다 싼 판매처 */
+    static ProductGroup belowGpuFloor(ProductGroup g, java.math.BigDecimal floorUsd, OfferPricer.Context ctx) {
+        if (floorUsd == null) return g;
+        return g.withOffers(PriceOutliers.markBelowUsd(g.offers(), floorUsd, ctx.fx()));
     }
 
     /** 1단계: 상품 안 판정 (할부 표기 · 판매처 중간값) */

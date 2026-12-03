@@ -153,11 +153,23 @@ class SearchServiceTest {
             return out;
         });
 
-        SourceCaller caller = new SourceCaller(new SourceGuard(clock, props), catalog, new ResultFilter(props),
+        SourceCaller caller = new SourceCaller(new SourceGuard(clock, props), catalog, new ResultFilter(RealConfig.filter()),
                 mock(SyncLogRepository.class), new AppConfig().cacheManager(props), clock, props);
         // 이상 가격 비교용 DB 상품은 없음 (가짜 Repository 는 빈 결과)
         com.teamsoda.globalprice.catalog.OutlierService outliers = new com.teamsoda.globalprice.catalog.OutlierService(
-                mock(com.teamsoda.globalprice.catalog.CatalogRepository.class), pricer, props);
+                mock(com.teamsoda.globalprice.catalog.CatalogRepository.class), pricer, props,
+                new com.teamsoda.globalprice.catalog.GpuPriceFloors(null) {
+                    // 가짜 product_specs: 상품명에 RTX 5070 이 있으면 칩셋 RTX 5070 (하한선 $190)
+                    @Override
+                    public Map<Long, BigDecimal> floorsFor(java.util.Collection<Long> productIds) {
+                        Map<Long, BigDecimal> out = new java.util.HashMap<>();
+                        for (Long id : productIds) {
+                            String t = savedTitles.get(id);
+                            if (t != null && t.contains("RTX 5070")) out.put(id, new BigDecimal("190.00"));
+                        }
+                        return out;
+                    }
+                });
         // 카테고리: cpu · 글카. A 쇼핑몰(1) CPU 164 · 그래픽카드 27386, B 쇼핑몰(2) CPU 70803003, C 는 번호 없음
         categories.use(List.of(new CategoryCatalog.KeywordRow("cpu", 11, "CPU"),
                         new CategoryCatalog.KeywordRow("글카", 12, "그래픽카드")),
@@ -515,5 +527,29 @@ class SearchServiceTest {
         hits.flush();
         assertThat(r.totalElements()).isEqualTo(5);
         assertThat(service.search(req("cpu")).items()).hasSize(5);
+    }
+
+    // ---------- 그래픽카드 하한선 · 본체 아닌 매물 ----------
+
+    @Test
+    void gpuBelowFloor_markedSuspicious_andNonMainListingsFiltered() {
+        a.behavior = () -> List.of(
+                offer("g1", "NVIDIA GeForce RTX 5070 12GB", "60", "0", MallSource.StockStatus.IN_STOCK),
+                offer("g2", "MSI RTX 5070 Ti Gaming Trio OC 16GB", "800", "0", MallSource.StockStatus.IN_STOCK),
+                offer("g3", "Gigabyte RTX 5070 Ti Modification WITH BOX NO PCB (without Core & VRAM)", "40", "0",
+                        MallSource.StockStatus.IN_STOCK),
+                offer("g4", "MSI Shadow 3X RTX 5070 Ti GPU Shroud Fan Mod", "30", "0", MallSource.StockStatus.IN_STOCK));
+
+        SearchResponse r = service.search(req("rtx 5070"));
+
+        assertThat(r.items()).extracting(ProductSummary::name)
+                .containsExactlyInAnyOrder("NVIDIA GeForce RTX 5070 12GB", "MSI RTX 5070 Ti Gaming Trio OC 16GB");
+        ProductSummary cheap = r.items().stream().filter(i -> i.name().equals("NVIDIA GeForce RTX 5070 12GB"))
+                .findFirst().orElseThrow();
+        // 판매처 1곳뿐이어도 이상 가격 → 최저가 없음, 목록에는 남음
+        assertThat(cheap.offers()).extracting(o -> o.status()).containsExactly("suspicious");
+        assertThat(cheap.bestTotal()).isNull();
+        ProductSummary trio = r.items().stream().filter(i -> i.name().startsWith("MSI")).findFirst().orElseThrow();
+        assertThat(trio.bestTotal()).isNotNull();
     }
 }
