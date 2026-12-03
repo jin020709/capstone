@@ -344,7 +344,7 @@ a.offer-line:hover, a.offer-line:focus-visible { border-color: var(--primary); b
 .stat-grid div { background: var(--surface-2); border-radius: var(--radius-sm); padding: 10px; }
 .stat-grid b { display: block; font-size: 15px; }
 .alert-box { background: var(--primary-dark); color: var(--on-dark); border-radius: var(--radius); padding: 20px; display: flex; flex-direction: column; gap: 10px; }
-.alert-box input { flex: 1; min-width: 0; border: 0; border-radius: 8px; padding: 10px; }
+.alert-box input { flex: 1; min-width: 0; border: 0; border-radius: 8px; padding: 10px; background: #fff; color: #111; } /* 상자 글자색(흰색)을 물려받아 입력한 숫자가 안 보이던 문제 */
 .alert-box .row { display: flex; gap: 8px; }
 .alert-box .msg { font-size: 12px; min-height: 16px; }
 
@@ -561,3 +561,10 @@ a.offer-line:hover, a.offer-line:focus-visible { border-color: var(--primary); b
 .seller-notes { display: flex; flex-wrap: wrap; gap: 2px 6px; margin-top: 3px; font-size: 11px; color: var(--text-sub); font-weight: 400; }
 .seller-notes span { background: var(--surface-2); border-radius: 4px; padding: 1px 6px; white-space: nowrap; }
 .offer-line .store .seller-notes { display: inline-flex; margin: 0 0 0 6px; vertical-align: middle; }
+
+/* 연관 검색어 (서버 relatedKeywords) */
+.related-row { display: flex; align-items: baseline; gap: 6px 14px; flex-wrap: wrap; padding: 10px 2px 12px; border-bottom: 1px solid var(--border); margin-bottom: 12px; font-size: 13px; }
+.related-row b { flex: none; font-size: 13px; margin-right: 6px; }
+.related-row a { color: var(--text-sub); text-decoration: none; }
+.related-row a:hover { color: var(--primary); text-decoration: underline; }
+.related-row a + a::before { content: '·'; color: var(--border); margin-right: 14px; }
