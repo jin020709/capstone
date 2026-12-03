@@ -154,6 +154,19 @@ class GlobalPriceApplicationTests extends IntegrationTestBase {
         }
     }
 
+    /** 연관 검색어: related_keywords 활성 행을 sort_order 순으로 */
+    @Test
+    void relatedKeywords_fromDatabase(
+            @org.springframework.beans.factory.annotation.Autowired com.teamsoda.globalprice.search.RelatedKeywords related,
+            @org.springframework.beans.factory.annotation.Autowired com.teamsoda.globalprice.search.CategoryCatalog categories) {
+        related.reload();
+        categories.reload();
+        long cpu = categories.detect("cpu").orElseThrow().category().id();
+        org.assertj.core.api.Assertions.assertThat(related.forCategory(cpu)).containsExactly(
+                "라이젠 9800X3D", "라이젠 7500F", "라이젠 9600X", "코어 울트라 265K", "인텔 14600K", "EPYC 4585PX",
+                "CPU 쿨러", "메인보드");
+    }
+
     @Test
     void home_listsEvents() throws Exception {
         mvc.perform(get("/api/home")).andExpect(status().isOk())

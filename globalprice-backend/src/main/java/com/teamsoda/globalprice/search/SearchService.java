@@ -80,7 +80,8 @@ public class SearchService {
                                  List<ProductSummary> items, List<SourceStatusView> sources, int page, int size,
                                  long totalElements, int totalPages, boolean fromCache, int limitedToTopN,
                                  List<String> suggestions, List<String> modelCodes, int modelCodeExcluded,
-                                 Facets facets, List<SpecFilter.FacetGroup> facetGroups) {
+                                 Facets facets, List<SpecFilter.FacetGroup> facetGroups,
+                                 List<String> relatedKeywords) {
     }
 
     private final QueryNormalizer normalizer;
@@ -93,13 +94,15 @@ public class SearchService {
     private final CategoryCatalog categories;
     private final ResultFilter filter;
     private final SpecFacets specs;
+    private final RelatedKeywords related;
     private final Duration sourceTimeout;
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
 
     public SearchService(QueryNormalizer normalizer, MallDirectory malls, SourceCaller caller, OfferPricer pricer,
                          ProductGrouper grouper, OutlierService outliers, ViewFactory views,
                          CategoryCatalog categories, ResultFilter filter, SpecFacets specs,
-                         GlobalPriceProperties props) {
+                         RelatedKeywords related, GlobalPriceProperties props) {
+        this.related = related;
         this.categories = categories;
         this.specs = specs;
         this.filter = filter;
@@ -202,7 +205,8 @@ public class SearchService {
         return new SearchResponse(query.normalized(), query.sourceQuery(), total, rates.updatedAt(), items, statuses,
                 page, size, total, totalPages, fromCache, caller.perSourceLimit(),
                 total == 0 ? suggestions(query) : List.of(), codes, codeExcluded, faceted.facets(),
-                specResult.facetGroups());
+                specResult.facetGroups(),
+                category == null ? List.of() : related.forCategory(category.category().id()));
     }
 
     /** 카테고리가 아니면 거르지 않고 칸도 없음 */

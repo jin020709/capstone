@@ -98,6 +98,7 @@ class SearchServiceTest {
     final Map<Long, String> savedTitles = new java.util.concurrent.ConcurrentHashMap<>();
     /** 상품명 → 상세검색 항목 (가짜 product_specs) */
     final Map<String, Map<String, List<SpecFilter.SpecValue>>> specsByTitle = new java.util.concurrent.ConcurrentHashMap<>();
+    RelatedKeywords related = new RelatedKeywords(null);
     SpecFacets specFacets = new SpecFacets(null) {
         @Override
         public Map<Long, Map<String, List<SpecFilter.SpecValue>>> specsOf(java.util.Collection<Long> ids) {
@@ -162,7 +163,10 @@ class SearchServiceTest {
                         new CategoryCatalog.SourceIdRow(11, 2, "70803003")));
         service = new SearchService(new QueryNormalizer(Map.of("아이폰", "iphone")), directory, caller, pricer,
                 new SameProductGrouper(), outliers, new ViewFactory(directory, props), categories,
-                new ResultFilter(props), specFacets, props);
+                new ResultFilter(props), specFacets, related, props);
+        // 연관 검색어: CPU(11) 2개, 그래픽카드(12) 1개
+        related.use(List.of(new RelatedKeywords.Row(11, "라이젠 9800X3D"), new RelatedKeywords.Row(11, "CPU 쿨러"),
+                new RelatedKeywords.Row(12, "RTX 5070")));
         // CPU(11) 항목: 제조사 · 소켓
         specFacets.use(List.of(new SpecFacets.KeyRow(11, "maker", "제조사"),
                 new SpecFacets.KeyRow(11, "socket", "소켓 구분")));
@@ -452,5 +456,22 @@ class SearchServiceTest {
         assertThat(r.totalElements()).isEqualTo(2);
         // 기존 두 인자 호출도 그대로 (빈 배열)
         assertThat(service.search(req("아이폰 17")).facetGroups()).isEmpty();
+    }
+
+    // ---------- 연관 검색어 (relatedKeywords) ----------
+
+    @Test
+    void categoryQuery_returnsRelatedKeywordsOfThatCategory() {
+        cpuOffers();
+        assertThat(service.search(req("cpu")).relatedKeywords()).containsExactly("라이젠 9800X3D", "CPU 쿨러");
+        assertThat(service.search(req("글카")).relatedKeywords()).containsExactly("RTX 5070");
+    }
+
+    @Test
+    void nonCategoryQuery_emptyRelatedKeywords() {
+        a.behavior = () -> List.of(offer("a1", "iPhone 17", "120", "0", MallSource.StockStatus.IN_STOCK));
+        assertThat(service.search(req("아이폰 17")).relatedKeywords()).isEmpty();
+        // 제외 단어(쿨러)가 있으면 카테고리가 아님 → 빈 배열
+        assertThat(service.search(req("cpu 쿨러")).relatedKeywords()).isEmpty();
     }
 }
