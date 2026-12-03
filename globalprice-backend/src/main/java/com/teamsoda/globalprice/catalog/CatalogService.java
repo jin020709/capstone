@@ -28,13 +28,15 @@ public class CatalogService {
     private final ProductGrouping grouping;
     private final OfferPricer pricer;
     private final TransactionTemplate tx;
+    private final PartSpecService partSpecs;
 
     public CatalogService(CatalogRepository repository, ProductGrouping grouping, OfferPricer pricer,
-                          PlatformTransactionManager txManager) {
+                          PlatformTransactionManager txManager, PartSpecService partSpecs) {
         this.repository = repository;
         this.grouping = grouping;
         this.pricer = pricer;
         this.tx = new TransactionTemplate(txManager);
+        this.partSpecs = partSpecs;
     }
 
     /** 저장에 성공한 offer 만 productId 를 붙여 돌려준다 */
@@ -60,13 +62,16 @@ public class CatalogService {
     }
 
     private OfferData saveOne(long mallId, MallOffer o, OfferPricer.Context ctx) {
-        return tx.execute(status -> {
+        OfferData saved = tx.execute(status -> {
             CatalogRepository.SavedIds ids = upsert(mallId, o, ctx.now());
             OfferData data = OfferData.of(o, ids, mallId, ctx.countryOf(mallId), ctx.now());
             repository.recordHistory(ids.mallVariantId(), o.price(), o.currencyCode(), pricer.historyTotal(data, ctx),
                     ctx.now(), HISTORY_MIN_GAP);
             return data;
         });
+        // CPU · 그래픽카드면 상세검색 항목 (product_specs AUTO). 상품 저장이 끝난 뒤 따로 → 실패해도 상품은 남음
+        partSpecs.saveFor(saved.productId(), CatalogRepository.listingTitle(o));
+        return saved;
     }
 
     /**

@@ -36,8 +36,18 @@ public interface MallSource {
      * @param limit      쇼핑몰별 최대 개수
      * @param phoneQuery 검색어가 휴대폰 모델인지 ({@link com.teamsoda.globalprice.catalog.ProductMatcher#isPhoneQuery}).
      *                   범주 검색을 지원하는 쇼핑몰은 휴대폰 범주로 좁힌다 (지금은 AliExpress)
+     * @param categoryIds 이 쇼핑몰의 카테고리 번호 (DB category_source_ids, 검색어가 CPU · 그래픽카드 등으로 판정됐을 때).
+     *                    비어 있지 않으면 범주 검색을 지원하는 쇼핑몰(eBay · AliExpress)은 이 번호로 좁히고, phoneQuery 보다 우선
      */
-    record SearchOptions(int limit, boolean phoneQuery) {
+    record SearchOptions(int limit, boolean phoneQuery, List<String> categoryIds) {
+        public SearchOptions {
+            categoryIds = categoryIds == null ? List.of() : List.copyOf(categoryIds);
+        }
+
+        public SearchOptions(int limit, boolean phoneQuery) {
+            this(limit, phoneQuery, List.of());
+        }
+
         public SearchOptions(int limit) {
             this(limit, false);
         }

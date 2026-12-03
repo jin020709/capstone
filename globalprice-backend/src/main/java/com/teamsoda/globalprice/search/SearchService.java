@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -27,6 +28,7 @@ import com.teamsoda.globalprice.catalog.Offers.PriceStatus;
 import com.teamsoda.globalprice.catalog.Offers.PricedOffer;
 import com.teamsoda.globalprice.catalog.Offers.ProductGroup;
 import com.teamsoda.globalprice.catalog.OutlierService;
+import com.teamsoda.globalprice.catalog.SearchHits;
 import com.teamsoda.globalprice.catalog.ViewFactory;
 import com.teamsoda.globalprice.catalog.Views.ProductSummary;
 import com.teamsoda.globalprice.catalog.Views.RatesView;
@@ -46,7 +48,7 @@ import jakarta.annotation.PreDestroy;
 /**
  * 검색 (명세서 2-1 · 6-2) 흐름만 둔다: 검색어 정규화 → 소스 동시 호출(가상 스레드) → 걸러내기 · 저장 → 모델코드 일치
  * → 계산 → 묶기 → 이상 가격({@link OutlierService}) → 필터 → 정렬({@link SearchRanker}) → 체크표({@link FacetBuilder})
- * → 페이지. 일부 소스 실패는 200 + sources 상태로 응답한다.
+ * → 상세검색({@link SpecFilter}, CPU · 그래픽카드) → 페이지. 일부 소스 실패는 200 + sources 상태로 응답한다.
  */
 @Service
 public class SearchService {
@@ -79,7 +81,8 @@ public class SearchService {
                                  List<ProductSummary> items, List<SourceStatusView> sources, int page, int size,
                                  long totalElements, int totalPages, boolean fromCache, int limitedToTopN,
                                  List<String> suggestions, List<String> modelCodes, int modelCodeExcluded,
-                                 Facets facets) {
+                                 Facets facets, List<SpecFilter.FacetGroup> facetGroups,
+                                 List<String> relatedKeywords) {
     }
 
     private final QueryNormalizer normalizer;
@@ -89,12 +92,23 @@ public class SearchService {
     private final ProductGrouper grouper;
     private final OutlierService outliers;
     private final ViewFactory views;
+    private final CategoryCatalog categories;
+    private final ResultFilter filter;
+    private final SpecFacets specs;
+    private final RelatedKeywords related;
+    private final SearchHits hits;
     private final Duration sourceTimeout;
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
 
     public SearchService(QueryNormalizer normalizer, MallDirectory malls, SourceCaller caller, OfferPricer pricer,
                          ProductGrouper grouper, OutlierService outliers, ViewFactory views,
-                         GlobalPriceProperties props) {
+                         CategoryCatalog categories, ResultFilter filter, SpecFacets specs,
+                         RelatedKeywords related, SearchHits hits, GlobalPriceProperties props) {
+        this.related = related;
+        this.hits = hits;
+        this.categories = categories;
+        this.specs = specs;
+        this.filter = filter;
         this.normalizer = normalizer;
         this.malls = malls;
         this.caller = caller;
@@ -116,12 +130,22 @@ public class SearchService {
     }
 
     public SearchResponse search(SearchRequest req, FacetFilter facetFilter) {
+        return search(req, facetFilter, Map.of());
+    }
+
+    /**
+     * @param specFilter 상세검색 선택 (f.&lt;key&gt;=값1|값2): 항목 키 → 값들. 카테고리로 판정된 검색에서만 쓴다
+     */
+    public SearchResponse search(SearchRequest req, FacetFilter facetFilter, Map<String, Set<String>> specFilter) {
         QueryNormalizer.Query query = normalizer.normalize(req.q());
         OfferPricer.Context ctx = pricer.context();
 
-        // 1 · 2. 소스 고르기 → 동시 호출
+        // 0. 카테고리 판정 (cpu → CPU, 글카 → 그래픽카드). 다음 단계(상세검색 · 연관 검색어)도 이 값을 쓴다
+        CategoryCatalog.Match category = detectCategory(req.q(), query);
+
+        // 1 · 2. 소스 고르기 → 동시 호출 (판정된 카테고리의 쇼핑몰 카테고리 번호를 붙임)
         List<SourceStatusView> statuses = new ArrayList<>();
-        List<SourceResult> results = callSources(req, query, ctx, statuses);
+        List<SourceResult> results = callSources(req, query, ctx, category, statuses);
 
         // 3. 계산 (환율 없는 통화는 제외). 검색어에 모델코드가 있으면 그 코드가 상품명에 있는 리스팅만
         List<String> codes = ModelCode.inQuery(req.q());
@@ -157,7 +181,9 @@ public class SearchService {
 
         // 4-1. 상단 체크표: 체크 전 결과로 칸을 만들고, 체크한 값으로 거른다
         FacetBuilder.Result faceted = FacetBuilder.apply(all, facetFilter);
-        List<ProductGroup> groups = faceted.groups();
+        // 4-2. 상세검색 (CPU · 그래픽카드): 페이지 나누기 전에 거르고, 개수는 거르기 전 결과 전체 기준
+        SpecFilter.Result specResult = specFilter(category, faceted.groups(), specFilter);
+        List<ProductGroup> groups = specResult.groups();
 
         boolean anyOk = results.stream().anyMatch(r -> r.status() == CallStatus.ok);
         // 호출한 소스가 하나도 없으면(필터로 고른 판매처에 연결된 API 가 없음) 오류가 아니라 빈 결과
@@ -175,18 +201,42 @@ public class SearchService {
         int totalPages = (int) ((total + size - 1) / size);
         List<ProductSummary> items = groups.stream().skip((long) page * size).limit(size)
                 .map(g -> views.summary(g, ctx, null, null, 3)).toList();
+        // 인기 상품용 노출 수: 이번 페이지에 나온 상품마다 오늘 +1 (메모리에만 더하고 몇 초마다 모아서 저장)
+        hits.record(items.stream().map(ProductSummary::id).toList());
 
         RatesView rates = views.rates(ctx.fx());
         boolean fromCache = !results.isEmpty() && results.stream()
                 .filter(r -> r.status() == CallStatus.ok).allMatch(SourceResult::fromCache) && anyOk;
         return new SearchResponse(query.normalized(), query.sourceQuery(), total, rates.updatedAt(), items, statuses,
                 page, size, total, totalPages, fromCache, caller.perSourceLimit(),
-                total == 0 ? suggestions(query) : List.of(), codes, codeExcluded, faceted.facets());
+                total == 0 ? suggestions(query) : List.of(), codes, codeExcluded, faceted.facets(),
+                specResult.facetGroups(),
+                category == null ? List.of() : related.forCategory(category.category().id()));
+    }
+
+    /** 카테고리가 아니면 거르지 않고 칸도 없음 */
+    private SpecFilter.Result specFilter(CategoryCatalog.Match category, List<ProductGroup> groups,
+                                         Map<String, Set<String>> selected) {
+        if (category == null) return new SpecFilter.Result(List.of(), groups);
+        List<SpecFilter.SpecKey> keys = specs.keysFor(category.category().id());
+        if (keys.isEmpty() || groups.isEmpty()) return new SpecFilter.Result(List.of(), groups);
+        var values = specs.specsOf(groups.stream().map(ProductGroup::productId).toList());
+        return SpecFilter.apply(groups, keys, values, selected == null ? Map.of() : selected);
+    }
+
+    /**
+     * 검색어(원문 · 정규화 · 영어 변환) 중 하나라도 category_keywords 단어를 포함하면 그 카테고리, 아니면 null.
+     * 액세서리를 찾는 검색어("gpu holder", "그래픽카드 케이스" 등 filter.accessory-keywords)는 카테고리로 좁히지 않는다
+     * (휴대폰 범주와 같은 규칙)
+     */
+    CategoryCatalog.Match detectCategory(String raw, QueryNormalizer.Query query) {
+        if (filter.wantsAccessory(raw) || filter.wantsAccessory(query.sourceQuery())) return null;
+        return categories.detect(raw, query.normalized(), query.sourceQuery()).orElse(null);
     }
 
     /** 호출할 소스를 골라 동시에 부른다. 꺼진 소스는 statuses 에 skipped 로 남긴다 */
     private List<SourceResult> callSources(SearchRequest req, QueryNormalizer.Query query, OfferPricer.Context ctx,
-                                           List<SourceStatusView> statuses) {
+                                           CategoryCatalog.Match category, List<SourceStatusView> statuses) {
         record Target(MallSource source, Mall mall) {
         }
         List<Target> targets = new ArrayList<>();
@@ -205,7 +255,7 @@ public class SearchService {
             targets.add(new Target(s, mall));
         }
         List<Future<SourceResult>> futures = targets.stream()
-                .map(t -> executor.submit(() -> caller.search(t.source(), t.mall(), query.sourceQuery(), ctx)))
+                .map(t -> executor.submit(() -> caller.search(t.source(), t.mall(), query.sourceQuery(), ctx, category)))
                 .toList();
         List<SourceResult> results = new ArrayList<>();
         for (int i = 0; i < futures.size(); i++) {

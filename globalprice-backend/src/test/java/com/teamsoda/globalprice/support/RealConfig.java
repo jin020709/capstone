@@ -42,6 +42,12 @@ public final class RealConfig {
         return BINDER.bind("globalprice.display", GlobalPriceProperties.Display.class).get();
     }
 
+    /** 카테고리로 판정하지 않는 검색어 단어 (globalprice.category.exclude-keywords) */
+    public static List<String> categoryExcludeKeywords() {
+        return BINDER.bind(com.teamsoda.globalprice.search.CategoryCatalog.EXCLUDE_PROPERTY,
+                org.springframework.boot.context.properties.bind.Bindable.listOf(String.class)).get();
+    }
+
     /** 실제 설정의 통신사 · 시계 밴드 목록에 테스트용 새 상품 · 액세서리 키워드만 바꾼 걸러내기 설정 */
     public static GlobalPriceProperties.Filter filter(List<String> notNew, List<String> accessory) {
         GlobalPriceProperties.Filter f = filter();

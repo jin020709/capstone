@@ -87,6 +87,120 @@ class GlobalPriceApplicationTests extends IntegrationTestBase {
         }
     }
 
+    /** 카테고리 검색어 · 쇼핑몰 카테고리 번호는 DB 에서 읽는다 (11_migration_008). 꺼 둔 AliExpress 번호는 쓰지 않음 */
+    @Test
+    void categoryKeywords_fromDatabase(
+            @org.springframework.beans.factory.annotation.Autowired com.teamsoda.globalprice.search.CategoryCatalog categories) {
+        categories.reload();
+        Long ebay = jdbc.queryForObject("SELECT mall_id FROM shopping_malls WHERE mall_name = 'eBay US'", Long.class);
+        Long ali = jdbc.queryForObject("SELECT mall_id FROM shopping_malls WHERE mall_name = 'AliExpress'", Long.class);
+        var cpu = categories.detect("amd cpu").orElseThrow();
+        org.assertj.core.api.Assertions.assertThat(cpu.category().name()).isEqualTo("CPU");
+        org.assertj.core.api.Assertions.assertThat(cpu.idsFor(ebay)).containsExactly("164");
+        org.assertj.core.api.Assertions.assertThat(cpu.idsFor(ali)).isEmpty();   // is_active = FALSE
+        var gpu = categories.detect("글카").orElseThrow();
+        org.assertj.core.api.Assertions.assertThat(gpu.category().name()).isEqualTo("그래픽카드");
+        org.assertj.core.api.Assertions.assertThat(gpu.idsFor(ebay)).containsExactly("27386");
+    }
+
+    /** 상세검색 항목: 표는 DB(11_migration_008)에서 읽고, 다시 저장하면 AUTO 만 바뀌고 MANUAL 은 남는다 */
+    @Test
+    void partSpecs_replaceAutoKeepManual(
+            @org.springframework.beans.factory.annotation.Autowired com.teamsoda.globalprice.catalog.PartSpecService specs) {
+        specs.reload();
+        jdbc.update("INSERT INTO products (product_name) VALUES (?)", unique("spec-it "));
+        Long id = jdbc.queryForObject("SELECT MAX(product_id) FROM products", Long.class);
+        jdbc.update("INSERT INTO product_specs (product_id, spec_key, spec_value, source) VALUES (?, 'maker', 'MSI', 'MANUAL')", id);
+        try {
+            specs.saveFor(id, "ASUS TUF GeForce RTX 5070 Ti 16GB");
+            specs.saveFor(id, "ASUS TUF GeForce RTX 5070 Ti 16GB");   // 두 번 저장해도 중복 없음
+            var rows = jdbc.queryForList(
+                    "SELECT spec_key, spec_value, source FROM product_specs WHERE product_id = ? ORDER BY spec_key", id);
+            org.assertj.core.api.Assertions.assertThat(rows).extracting(r -> r.get("spec_key") + "=" + r.get("spec_value")
+                    + "/" + r.get("source")).containsExactlyInAnyOrder("maker=MSI/MANUAL", "chipMaker=NVIDIA/AUTO",
+                    "series=지포스 RTX 50/AUTO", "chip=RTX 5070 Ti/AUTO", "memory=16GB/AUTO");
+            org.assertj.core.api.Assertions.assertThat(jdbc.queryForObject(
+                    "SELECT value_rank FROM product_specs WHERE product_id = ? AND spec_key = 'chip'",
+                    java.math.BigDecimal.class, id)).isEqualByComparingTo("5070.5");
+        } finally {
+            jdbc.update("DELETE FROM products WHERE product_id = ?", id);   // product_specs 는 CASCADE
+        }
+    }
+
+    /** 상세검색: 항목 키는 category_spec_keys(sort_order 순), 값은 product_specs 에서 읽는다 */
+    @Test
+    void specFacets_fromDatabase(
+            @org.springframework.beans.factory.annotation.Autowired com.teamsoda.globalprice.search.SpecFacets facets,
+            @org.springframework.beans.factory.annotation.Autowired com.teamsoda.globalprice.search.CategoryCatalog categories) {
+        facets.reload();
+        categories.reload();
+        long cpu = categories.detect("cpu").orElseThrow().category().id();
+        org.assertj.core.api.Assertions.assertThat(facets.keysFor(cpu))
+                .extracting(k -> k.key() + ":" + k.label())
+                .containsExactly("maker:제조사", "code:코드 네임", "series:CPU 시리즈", "kind:CPU 종류",
+                        "socket:소켓 구분", "cores:코어 수", "threads:스레드 수", "igpu:내장그래픽");
+
+        jdbc.update("INSERT INTO products (product_name) VALUES (?)", unique("facet-it "));
+        Long id = jdbc.queryForObject("SELECT MAX(product_id) FROM products", Long.class);
+        try {
+            jdbc.update("INSERT INTO product_specs (product_id, spec_key, spec_value, value_rank) VALUES (?, 'code', '그래니트 릿지 (2024)', 2024)", id);
+            jdbc.update("INSERT INTO product_specs (product_id, spec_key, spec_value) VALUES (?, 'socket', 'AMD(소켓AM5)')", id);
+            var specs = facets.specsOf(java.util.List.of(id, -1L)).get(id);
+            org.assertj.core.api.Assertions.assertThat(specs).containsOnlyKeys("code", "socket");
+            org.assertj.core.api.Assertions.assertThat(specs.get("code").getFirst().rank()).isEqualByComparingTo("2024");
+            org.assertj.core.api.Assertions.assertThat(specs.get("socket").getFirst().rank()).isNull();
+        } finally {
+            jdbc.update("DELETE FROM products WHERE product_id = ?", id);
+        }
+    }
+
+    /** 연관 검색어: related_keywords 활성 행을 sort_order 순으로 */
+    @Test
+    void relatedKeywords_fromDatabase(
+            @org.springframework.beans.factory.annotation.Autowired com.teamsoda.globalprice.search.RelatedKeywords related,
+            @org.springframework.beans.factory.annotation.Autowired com.teamsoda.globalprice.search.CategoryCatalog categories) {
+        related.reload();
+        categories.reload();
+        long cpu = categories.detect("cpu").orElseThrow().category().id();
+        org.assertj.core.api.Assertions.assertThat(related.forCategory(cpu)).containsExactly(
+                "라이젠 9800X3D", "라이젠 7500F", "라이젠 9600X", "코어 울트라 265K", "인텔 14600K", "EPYC 4585PX",
+                "CPU 쿨러", "메인보드");
+    }
+
+    /** 인기 상품: 노출 수는 모아서 저장(있으면 증가), 최근 7일(오늘 포함) 노출 합계가 판매처 수보다 먼저 */
+    @Test
+    void searchHits_upsert_andPopularOrder(
+            @org.springframework.beans.factory.annotation.Autowired com.teamsoda.globalprice.catalog.SearchHits hits,
+            @org.springframework.beans.factory.annotation.Autowired com.teamsoda.globalprice.catalog.PopularProducts popular,
+            @org.springframework.beans.factory.annotation.Autowired java.time.Clock clock) {
+        // 판매처가 가장 적은 상품
+        Long id = jdbc.queryForObject("SELECT mp.product_id FROM mall_products mp"
+                + " JOIN mall_product_variants v ON v.mall_product_id = mp.mall_product_id"
+                + " GROUP BY mp.product_id ORDER BY COUNT(DISTINCT mp.mall_id), mp.product_id LIMIT 1", Long.class);
+        java.time.LocalDate today = java.time.LocalDate.now(clock);
+        try {
+            hits.record(java.util.List.of(id));
+            hits.flush();
+            hits.record(java.util.List.of(id, id));   // 같은 호출 안 중복은 1
+            hits.flush();
+            org.assertj.core.api.Assertions.assertThat(jdbc.queryForObject(
+                    "SELECT hits FROM product_search_hits WHERE product_id = ? AND hit_date = ?", Integer.class,
+                    id, today)).isEqualTo(2);
+
+            // 8일 전 기록은 합계에 안 들어감
+            jdbc.update("INSERT INTO product_search_hits (product_id, hit_date, hits) VALUES (?, ?, 1000000)",
+                    id, today.minusDays(7));
+            org.assertj.core.api.Assertions.assertThat(popular.candidateIds(1)).doesNotContain(id);
+
+            // 6일 전(7일 범위의 첫날)은 들어감 → 판매처가 가장 적어도 맨 앞
+            jdbc.update("INSERT INTO product_search_hits (product_id, hit_date, hits) VALUES (?, ?, 1000000)",
+                    id, today.minusDays(6));
+            org.assertj.core.api.Assertions.assertThat(popular.candidateIds(10)).first().isEqualTo(id);
+        } finally {
+            jdbc.update("DELETE FROM product_search_hits WHERE product_id = ?", id);
+        }
+    }
+
     @Test
     void home_listsEvents() throws Exception {
         mvc.perform(get("/api/home")).andExpect(status().isOk())

@@ -61,6 +61,13 @@ public class RuleRepository {
                 ORDER BY start_at, store_event_id""", EVENT_MAPPER, to, from);
     }
 
+    /** from 이후(같은 시각 포함)에 시작하는 활성 행사 중 가장 먼저 시작하는 1건 */
+    public java.util.Optional<StoreEvent> nextActiveEventStartingFrom(LocalDateTime from) {
+        return jdbc.query("""
+                SELECT * FROM store_events WHERE is_active AND start_at >= ?
+                ORDER BY start_at, store_event_id LIMIT 1""", EVENT_MAPPER, from).stream().findFirst();
+    }
+
     public java.util.Optional<StoreEvent> event(long id) {
         return jdbc.query("SELECT * FROM store_events WHERE store_event_id = ?", EVENT_MAPPER, id).stream().findFirst();
     }

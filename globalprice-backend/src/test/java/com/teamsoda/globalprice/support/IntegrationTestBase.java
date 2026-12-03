@@ -138,7 +138,9 @@ public abstract class IntegrationTestBase {
                     .withCopyFileToContainer(MountableFile.forHostPath(db.resolve("09_migration_006.sql")),
                             "/docker-entrypoint-initdb.d/09.sql")
                     .withCopyFileToContainer(MountableFile.forHostPath(db.resolve("10_migration_007.sql")),
-                            "/docker-entrypoint-initdb.d/10.sql");
+                            "/docker-entrypoint-initdb.d/10.sql")
+                    .withCopyFileToContainer(MountableFile.forHostPath(db.resolve("11_migration_008.sql")),
+                            "/docker-entrypoint-initdb.d/11.sql");
             mysql.start();
         }
         return mysql;

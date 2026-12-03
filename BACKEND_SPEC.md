@@ -483,7 +483,7 @@ DB 규칙 · 환율 · offer만 입력으로 받는 순수 함수. 모든 금액
 { "categories": ["스마트폰", "노트북"], "hotKeywords": ["아이폰", "갤럭시", "맥북", "에어팟", "무선 헤드폰"],
   "events": [ Event ], "monthlyEvents": [ Event ], "popular": [] }
 ```
-- 홈 행사 = 활성이고 이번 달과 기간이 겹치는 `store_events`. `hotKeywords`는 설정값(`globalprice.home.hot-keywords`).
+- 홈 행사 = 활성이고 오늘 0시 ~ 30일 뒤 23:59:59 와 기간이 겹치는 `store_events` (진행 중인 행사 포함). 그 기간에 하나도 없으면 오늘 이후 가장 먼저 시작하는 활성 행사 1건 (그것도 없으면 빈 배열). `monthlyEvents`는 `events`와 같은 값. `hotKeywords`는 설정값(`globalprice.home.hot-keywords`).
 - **Event** = `{ id, storeEventId, storeId, mallId, storeName, name, eventType, start, end, startAt, endAt, benefit, discountType, discountValue, minPurchaseAmount, maxDiscountAmount, url, mark, tag }`. `start` · `end`는 날짜(일정 미정이면 null → 화면 "[일정 확인]"), `benefit` ← `description`, `mark` · `tag`는 화면용.
 
 ### 6-7. 회원

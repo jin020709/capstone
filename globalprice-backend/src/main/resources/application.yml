@@ -61,6 +61,11 @@ globalprice:
       s-pen, "s pen", stylus, fidget, clicker, ornament, "custom dock",
       assembly, "screen assembly", "inner screen", "inner oled", stencil, reballing, "essential kit", "ultra kit", "protection kit", "watch band", "band for", "ultra band", "titanium band", "sport band", "alpine loop", "trail loop", "ocean band", filter, "juice pack", "battery case",
       kompatibel, compatibile, zubehör, halterung, feststeller, "trigger lock", hülle, handyhülle, handytasche, tasche, coque, étui, funda, schutzfolie,
+      # 그래픽카드 본체가 아닌 것 (쉘 · 팬 개조품 · PCB 없는 매물 · 라이저 · 차액 결제 · 케이스 키트). fan cover 는 cover,
+      # shell only 는 shell, box only · empty box 는 ResultFilter.BOX_ONLY 가 이미 거름.
+      # bracket 은 넣지 않음: "지지대(브래킷) 포함" 정상 그래픽카드 매물까지 빠짐
+      shroud, "fan mod", "팬 커버", lüfter, "no pcb", "without core", "without vram", "pcb only", backplate, riser,
+      "price diff", "price difference", "difference payment", "travel kit",
       케이스, 필름, 충전기, 케이블, 보호, 거치대, 파우치, 스킨, 키캡]
     # 아래 세 목록은 정규식 (작은따옴표 안 그대로). 영문 단어 경계로 비교, 대소문자 무시
     # 미국 통신사 잠김 폰: 한국에서 개통이 안 돼 비교 대상이 아님. unlocked-keywords 가 같이 있으면 통과, 검색어에 통신사가 있으면 통과
@@ -75,6 +80,11 @@ globalprice:
     installment-keywords: ['installment', 'instalment', '\bmonthly\b', '/\s*mo\b', 'per\s+month', '\bdeposit\b',
       'down\s*payment', '\bansuran\b', '\bcicilan\b', '\bbulan\b', '\bmensualit', '\braten\b', 'ratenzahlung',
       '할부', '월\s*납', '계약금', '分期', '頭金', '月々', '分割']
+  # 검색어 카테고리 판정 (CategoryCatalog, DB category_keywords). 검색어에 이 단어가 있으면 CPU · 그래픽카드 등
+  # 카테고리로 판정하지 않음 (쇼핑몰 카테고리 번호도 안 붙임). 걸러내기(filter.accessory-keywords)와 달리 상품명은 안 봄
+  # 영문은 단어 경계(복수형 s · es 포함, "fanless" 는 해당 없음), 한글은 포함이면 해당, 띄어쓰기는 있어도 없어도 같음
+  category:
+    exclude-keywords: [cooler, 쿨러, fan, 팬, thermal paste, 써멀, 메인보드, motherboard, 케이스, 파워]
   display:
     # 쇼핑몰 자체 도메인 (상품 링크가 여기 속하면 판매자 도메인을 따로 표시하지 않음. Shopify 상점처럼 다른 도메인이면 표시)
     platform-domains: ['ebay.', 'aliexpress.', 'etsy.com', 'amazon.', 'rakuten.', 'shopify.com', 'shop.app']

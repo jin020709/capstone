@@ -48,8 +48,10 @@ import com.teamsoda.globalprice.search.SearchService.SearchRequest;
 import com.teamsoda.globalprice.search.SearchService.SearchResponse;
 import com.teamsoda.globalprice.search.SearchService.Sort;
 import com.teamsoda.globalprice.source.MallSource;
+import com.teamsoda.globalprice.source.MallSource.SearchOptions;
 import com.teamsoda.globalprice.source.SourceException;
 import com.teamsoda.globalprice.source.SourceGuard;
+import com.teamsoda.globalprice.support.RealConfig;
 import com.teamsoda.globalprice.support.TestProps;
 
 /** 가짜 소스 3개로 검색 서비스 검증 (DB 없음: 저장은 가짜 CatalogService) */
@@ -61,6 +63,7 @@ class SearchServiceTest {
     static class FakeSource implements MallSource {
         final String name;
         final AtomicInteger calls = new AtomicInteger();
+        volatile SearchOptions lastOptions;
         Supplier<List<MallOffer>> behavior = List::of;
         int budget = 1000;
 
@@ -76,6 +79,7 @@ class SearchServiceTest {
         @Override
         public List<MallOffer> search(String query, SearchOptions options) {
             calls.incrementAndGet();
+            lastOptions = options;
             return behavior.get();
         }
 
@@ -89,6 +93,25 @@ class SearchServiceTest {
     FakeSource b = new FakeSource("B");
     FakeSource c = new FakeSource("C");
     SearchService service;
+    CategoryCatalog categories = new CategoryCatalog(null, RealConfig.categoryExcludeKeywords());
+    /** 저장된 상품 ID → 상품명 (가짜 저장이 채움) */
+    final Map<Long, String> savedTitles = new java.util.concurrent.ConcurrentHashMap<>();
+    /** 상품명 → 상세검색 항목 (가짜 product_specs) */
+    final Map<String, Map<String, List<SpecFilter.SpecValue>>> specsByTitle = new java.util.concurrent.ConcurrentHashMap<>();
+    RelatedKeywords related = new RelatedKeywords(null);
+    final JdbcTemplateStub hitsDb = new JdbcTemplateStub();
+    com.teamsoda.globalprice.catalog.SearchHits hits;
+    SpecFacets specFacets = new SpecFacets(null) {
+        @Override
+        public Map<Long, Map<String, List<SpecFilter.SpecValue>>> specsOf(java.util.Collection<Long> ids) {
+            Map<Long, Map<String, List<SpecFilter.SpecValue>>> out = new java.util.HashMap<>();
+            for (Long id : ids) {
+                var s = specsByTitle.get(savedTitles.get(id));
+                if (s != null) out.put(id, s);
+            }
+            return out;
+        }
+    };
 
     @BeforeEach
     void setUp() {
@@ -122,6 +145,7 @@ class SearchServiceTest {
             List<OfferData> out = new ArrayList<>();
             for (MallSource.MallOffer o : offers) {
                 long id = ids.incrementAndGet();
+                savedTitles.put(id, o.title());
                 // 실제 저장과 같은 팩토리 (출발국 · 색상 계산 포함)
                 out.add(OfferData.of(o, new com.teamsoda.globalprice.catalog.CatalogRepository.SavedIds(
                         id, id, id, o.title(), null), mallId, malls.get(mallId).countryCode(), NOW));
@@ -129,13 +153,38 @@ class SearchServiceTest {
             return out;
         });
 
-        SourceCaller caller = new SourceCaller(new SourceGuard(clock, props), catalog, new ResultFilter(props),
+        SourceCaller caller = new SourceCaller(new SourceGuard(clock, props), catalog, new ResultFilter(RealConfig.filter()),
                 mock(SyncLogRepository.class), new AppConfig().cacheManager(props), clock, props);
         // 이상 가격 비교용 DB 상품은 없음 (가짜 Repository 는 빈 결과)
         com.teamsoda.globalprice.catalog.OutlierService outliers = new com.teamsoda.globalprice.catalog.OutlierService(
-                mock(com.teamsoda.globalprice.catalog.CatalogRepository.class), pricer, props);
+                mock(com.teamsoda.globalprice.catalog.CatalogRepository.class), pricer, props,
+                new com.teamsoda.globalprice.catalog.GpuPriceFloors(null) {
+                    // 가짜 product_specs: 상품명에 RTX 5070 이 있으면 칩셋 RTX 5070 (하한선 $190)
+                    @Override
+                    public Map<Long, BigDecimal> floorsFor(java.util.Collection<Long> productIds) {
+                        Map<Long, BigDecimal> out = new java.util.HashMap<>();
+                        for (Long id : productIds) {
+                            String t = savedTitles.get(id);
+                            if (t != null && t.contains("RTX 5070")) out.put(id, new BigDecimal("190.00"));
+                        }
+                        return out;
+                    }
+                });
+        // 카테고리: cpu · 글카. A 쇼핑몰(1) CPU 164 · 그래픽카드 27386, B 쇼핑몰(2) CPU 70803003, C 는 번호 없음
+        categories.use(List.of(new CategoryCatalog.KeywordRow("cpu", 11, "CPU"),
+                        new CategoryCatalog.KeywordRow("글카", 12, "그래픽카드")),
+                List.of(new CategoryCatalog.SourceIdRow(11, 1, "164"), new CategoryCatalog.SourceIdRow(12, 1, "27386"),
+                        new CategoryCatalog.SourceIdRow(11, 2, "70803003")));
         service = new SearchService(new QueryNormalizer(Map.of("아이폰", "iphone")), directory, caller, pricer,
-                new SameProductGrouper(), outliers, new ViewFactory(directory, props), props);
+                new SameProductGrouper(), outliers, new ViewFactory(directory, props), categories,
+                new ResultFilter(props), specFacets, related,
+                hits = new com.teamsoda.globalprice.catalog.SearchHits(hitsDb, clock), props);
+        // 연관 검색어: CPU(11) 2개, 그래픽카드(12) 1개
+        related.use(List.of(new RelatedKeywords.Row(11, "라이젠 9800X3D"), new RelatedKeywords.Row(11, "CPU 쿨러"),
+                new RelatedKeywords.Row(12, "RTX 5070")));
+        // CPU(11) 항목: 제조사 · 소켓
+        specFacets.use(List.of(new SpecFacets.KeyRow(11, "maker", "제조사"),
+                new SpecFacets.KeyRow(11, "socket", "소켓 구분")));
     }
 
     static MallSource.MallOffer offer(String id, String title, String usd, String shipping,
@@ -290,5 +339,217 @@ class SearchServiceTest {
     void invalidQuery_is400() {
         assertThatThrownBy(() -> service.search(req("   "))).isInstanceOf(BusinessException.class);
         assertThatThrownBy(() -> service.search(req("x".repeat(51)))).isInstanceOf(BusinessException.class);
+    }
+
+    /** 카테고리 검색어면 쇼핑몰마다 그 쇼핑몰의 카테고리 번호를 붙여 부른다 (번호가 없는 쇼핑몰은 빈 목록) */
+    @Test
+    void categoryQuery_sendsEachMallItsCategoryIds() {
+        service.search(req("AMD CPU 9800X3D"));
+        assertThat(a.lastOptions.categoryIds()).containsExactly("164");
+        assertThat(b.lastOptions.categoryIds()).containsExactly("70803003");
+        assertThat(c.lastOptions.categoryIds()).isEmpty();
+
+        service.search(req("글카 추천"));
+        assertThat(a.lastOptions.categoryIds()).containsExactly("27386");
+        assertThat(b.lastOptions.categoryIds()).isEmpty();
+    }
+
+    @Test
+    void plainQuery_sendsNoCategoryIds() {
+        service.search(req("wireless headphones"));
+        assertThat(a.lastOptions.categoryIds()).isEmpty();
+        assertThat(b.lastOptions.categoryIds()).isEmpty();
+    }
+
+    /** 판정 결과는 검색 처리 안에서 넘겨 쓴다. 액세서리를 찾는 검색어는 카테고리로 보지 않는다 */
+    @Test
+    void detectCategory_skipsAccessoryQueries() {
+        QueryNormalizer n = new QueryNormalizer(Map.of());
+        assertThat(service.detectCategory("cpu", n.normalize("cpu")).category().name()).isEqualTo("CPU");
+        assertThat(service.detectCategory("글카", n.normalize("글카")).category().name()).isEqualTo("그래픽카드");
+        assertThat(service.detectCategory("cpu case", n.normalize("cpu case"))).isNull();
+        assertThat(service.detectCategory("아이폰 17", n.normalize("아이폰 17"))).isNull();
+
+        service.search(req("cpu case"));
+        assertThat(a.lastOptions.categoryIds()).isEmpty();
+    }
+
+    /** application.yml category.exclude-keywords (쿨러 · 메인보드 등): 카테고리 번호를 붙이지 않고 그냥 검색 */
+    @Test
+    void excludeKeyword_query_sendsNoCategoryIds() {
+        service.search(req("cpu 쿨러"));
+        assertThat(a.lastOptions.categoryIds()).isEmpty();
+        assertThat(b.lastOptions.categoryIds()).isEmpty();
+        service.search(req("cpu cooler"));
+        assertThat(a.lastOptions.categoryIds()).isEmpty();
+        service.search(req("글카 파워"));
+        assertThat(a.lastOptions.categoryIds()).isEmpty();
+        service.search(req("cpu"));
+        assertThat(a.lastOptions.categoryIds()).containsExactly("164");
+    }
+
+    /** 같은 검색어라도 카테고리 번호가 다르면 캐시를 나눈다 (번호 없이 받은 결과를 다시 쓰지 않음) */
+    @Test
+    void categoryIds_partOfCacheKey() {
+        service.search(req("cpu"));
+        int before = a.calls.get();
+        categories.use(List.of(new CategoryCatalog.KeywordRow("cpu", 11, "CPU")),
+                List.of(new CategoryCatalog.SourceIdRow(11, 1, "999")));
+        service.search(req("cpu"));
+        assertThat(a.calls.get()).isEqualTo(before + 1);
+        assertThat(a.lastOptions.categoryIds()).containsExactly("999");
+    }
+
+    // ---------- 상세검색 (f.<key>, facetGroups) ----------
+
+    void cpuOffers() {
+        a.behavior = () -> List.of(
+                offer("c1", "AMD Ryzen 7 9700X cpu", "300", "0", MallSource.StockStatus.IN_STOCK),
+                offer("c2", "AMD Ryzen 9 9950X cpu", "500", "0", MallSource.StockStatus.IN_STOCK),
+                offer("c3", "AMD Ryzen 5 9600X cpu", "200", "0", MallSource.StockStatus.IN_STOCK),
+                offer("c4", "Intel Core Ultra 9 285K cpu", "550", "0", MallSource.StockStatus.IN_STOCK),
+                offer("c5", "Intel Core i9 14900K cpu", "450", "0", MallSource.StockStatus.IN_STOCK));
+        cpuSpec("AMD Ryzen 7 9700X cpu", "AMD", "AMD(소켓AM5)");
+        cpuSpec("AMD Ryzen 9 9950X cpu", "AMD", "AMD(소켓AM5)");
+        cpuSpec("AMD Ryzen 5 9600X cpu", "AMD", "AMD(소켓AM5)");
+        cpuSpec("Intel Core Ultra 9 285K cpu", "인텔", "인텔(소켓1851)");
+        cpuSpec("Intel Core i9 14900K cpu", "인텔", "인텔(소켓1700)");
+    }
+
+    void cpuSpec(String title, String maker, String socket) {
+        specsByTitle.put(title, Map.of("maker", List.of(new SpecFilter.SpecValue(maker, null)),
+                "socket", List.of(new SpecFilter.SpecValue(socket, null))));
+    }
+
+    static SearchRequest req(String q, int size) {
+        return new SearchRequest(q, Set.of(), Set.of(), null, null, false, false, false, false, false, Sort.price_asc,
+                0, size);
+    }
+
+    @Test
+    void categoryQuery_returnsFacetGroups_countsWholeResultNotPage() {
+        cpuOffers();
+        SearchResponse r = service.search(req("cpu", 2), FacetBuilder.FacetFilter.NONE, Map.of());
+        assertThat(r.items()).hasSize(2);
+        assertThat(r.totalElements()).isEqualTo(5);
+        assertThat(r.facetGroups()).extracting(SpecFilter.FacetGroup::key).containsExactly("maker", "socket");
+        assertThat(r.facetGroups().get(0).label()).isEqualTo("제조사");
+        assertThat(r.facetGroups().get(1).options()).extracting(v -> v.value() + "=" + v.count())
+                .containsExactly("AMD(소켓AM5)=3", "인텔(소켓1700)=1", "인텔(소켓1851)=1");
+    }
+
+    @Test
+    void specFilter_appliedBeforePaging_totalsFollowFilter() {
+        cpuOffers();
+        SearchResponse r = service.search(req("cpu", 2), FacetBuilder.FacetFilter.NONE,
+                Map.of("socket", Set.of("AMD(소켓AM5)", "인텔(소켓1851)")));
+        assertThat(r.total()).isEqualTo(4);
+        assertThat(r.totalElements()).isEqualTo(4);
+        assertThat(r.totalPages()).isEqualTo(2);
+        assertThat(r.items()).hasSize(2);
+
+        // 다른 항목끼리는 AND: 소켓(AM5 | 1851) + 제조사 인텔 → 285K 하나
+        SearchResponse and = service.search(req("cpu", 20), FacetBuilder.FacetFilter.NONE,
+                Map.of("socket", Set.of("AMD(소켓AM5)", "인텔(소켓1851)"), "maker", Set.of("인텔")));
+        assertThat(and.items()).extracting(ProductSummary::name).containsExactly("Intel Core Ultra 9 285K cpu");
+        assertThat(and.totalPages()).isEqualTo(1);
+        // 소켓 개수는 소켓 선택을 빼고 제조사(인텔)만 적용, 제조사 개수는 소켓 선택만 적용
+        assertThat(and.facetGroups().get(1).options()).extracting(v -> v.value() + "=" + v.count())
+                .containsExactly("인텔(소켓1700)=1", "인텔(소켓1851)=1", "AMD(소켓AM5)=0");
+        assertThat(and.facetGroups().get(0).options()).extracting(v -> v.value() + "=" + v.count())
+                .containsExactly("AMD=3", "인텔=1");
+    }
+
+    @Test
+    void nonCategoryQuery_emptyFacetGroups_andSpecFilterIgnored() {
+        a.behavior = () -> List.of(offer("a1", "iPhone 17", "120", "0", MallSource.StockStatus.IN_STOCK),
+                offer("a2", "iPhone 17 Pro", "100", "0", MallSource.StockStatus.IN_STOCK));
+        specsByTitle.put("iPhone 17", Map.of("socket", List.of(new SpecFilter.SpecValue("AMD(소켓AM5)", null))));
+        SearchResponse r = service.search(req("아이폰 17"), FacetBuilder.FacetFilter.NONE,
+                Map.of("socket", Set.of("AMD(소켓AM5)")));
+        assertThat(r.facetGroups()).isEmpty();
+        assertThat(r.totalElements()).isEqualTo(2);
+        // 기존 두 인자 호출도 그대로 (빈 배열)
+        assertThat(service.search(req("아이폰 17")).facetGroups()).isEmpty();
+    }
+
+    // ---------- 연관 검색어 (relatedKeywords) ----------
+
+    @Test
+    void categoryQuery_returnsRelatedKeywordsOfThatCategory() {
+        cpuOffers();
+        assertThat(service.search(req("cpu")).relatedKeywords()).containsExactly("라이젠 9800X3D", "CPU 쿨러");
+        assertThat(service.search(req("글카")).relatedKeywords()).containsExactly("RTX 5070");
+    }
+
+    @Test
+    void nonCategoryQuery_emptyRelatedKeywords() {
+        a.behavior = () -> List.of(offer("a1", "iPhone 17", "120", "0", MallSource.StockStatus.IN_STOCK));
+        assertThat(service.search(req("아이폰 17")).relatedKeywords()).isEmpty();
+        // 제외 단어(쿨러)가 있으면 카테고리가 아님 → 빈 배열
+        assertThat(service.search(req("cpu 쿨러")).relatedKeywords()).isEmpty();
+    }
+
+    // ---------- 인기 상품용 노출 수 ----------
+
+    /** batchUpdate 로 저장된 행만 모으는 가짜 JdbcTemplate */
+    static class JdbcTemplateStub extends org.springframework.jdbc.core.JdbcTemplate {
+        final List<Object[]> saved = new java.util.concurrent.CopyOnWriteArrayList<>();
+        volatile boolean fail;
+
+        @Override
+        public int[] batchUpdate(String sql, List<? extends Object[]> batchArgs) {
+            if (fail) throw new org.springframework.dao.DataAccessResourceFailureException("db down");
+            saved.addAll(batchArgs);
+            return new int[batchArgs.size()];
+        }
+    }
+
+    @Test
+    void search_recordsHitsForProductsOnPage_savedLaterInOneBatch() {
+        cpuOffers();
+        SearchResponse r = service.search(req("cpu", 2));
+        assertThat(hitsDb.saved).isEmpty();   // 검색 중에는 DB 에 쓰지 않음
+        hits.flush();
+        assertThat(hitsDb.saved).extracting(row -> (Long) row[0])
+                .containsExactlyInAnyOrderElementsOf(r.items().stream().map(ProductSummary::id).toList());
+        assertThat(hitsDb.saved).allSatisfy(row -> {
+            assertThat(row[1]).isEqualTo(NOW.toLocalDate());
+            assertThat(row[2]).isEqualTo(1);
+        });
+    }
+
+    @Test
+    void hitSaveFailure_doesNotAffectSearch() {
+        cpuOffers();
+        hitsDb.fail = true;
+        SearchResponse r = service.search(req("cpu"));
+        hits.flush();
+        assertThat(r.totalElements()).isEqualTo(5);
+        assertThat(service.search(req("cpu")).items()).hasSize(5);
+    }
+
+    // ---------- 그래픽카드 하한선 · 본체 아닌 매물 ----------
+
+    @Test
+    void gpuBelowFloor_markedSuspicious_andNonMainListingsFiltered() {
+        a.behavior = () -> List.of(
+                offer("g1", "NVIDIA GeForce RTX 5070 12GB", "60", "0", MallSource.StockStatus.IN_STOCK),
+                offer("g2", "MSI RTX 5070 Ti Gaming Trio OC 16GB", "800", "0", MallSource.StockStatus.IN_STOCK),
+                offer("g3", "Gigabyte RTX 5070 Ti Modification WITH BOX NO PCB (without Core & VRAM)", "40", "0",
+                        MallSource.StockStatus.IN_STOCK),
+                offer("g4", "MSI Shadow 3X RTX 5070 Ti GPU Shroud Fan Mod", "30", "0", MallSource.StockStatus.IN_STOCK));
+
+        SearchResponse r = service.search(req("rtx 5070"));
+
+        assertThat(r.items()).extracting(ProductSummary::name)
+                .containsExactlyInAnyOrder("NVIDIA GeForce RTX 5070 12GB", "MSI RTX 5070 Ti Gaming Trio OC 16GB");
+        ProductSummary cheap = r.items().stream().filter(i -> i.name().equals("NVIDIA GeForce RTX 5070 12GB"))
+                .findFirst().orElseThrow();
+        // 판매처 1곳뿐이어도 이상 가격 → 최저가 없음, 목록에는 남음
+        assertThat(cheap.offers()).extracting(o -> o.status()).containsExactly("suspicious");
+        assertThat(cheap.bestTotal()).isNull();
+        ProductSummary trio = r.items().stream().filter(i -> i.name().startsWith("MSI")).findFirst().orElseThrow();
+        assertThat(trio.bestTotal()).isNotNull();
     }
 }
