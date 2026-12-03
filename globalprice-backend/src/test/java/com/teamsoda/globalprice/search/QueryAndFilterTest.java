@@ -233,7 +233,9 @@ class QueryAndFilterTest {
                 "Gigabyte RTX 5070 Ti Modification WITH BOX NO PCB (without Core & VRAM)",
                 "MSI Shadow 3X RTX 5070 Ti GPU Shroud Fan Mod",
                 "RTX 4090 Fan Cover 3D printed", "RTX 5080 팬 커버", "Lüfter für RTX 4070",
-                "RTX 3080 PCB only", "ASUS RTX 4090 Backplate", "GPU Support Bracket RTX", "PCIe 4.0 Riser Cable",
+                "RTX 3080 PCB only", "ASUS RTX 4090 Backplate", "PCIe 4.0 Riser Cable",
+                "TTLCGS - RTX 5080 Price diff", "RTX 5090 price difference", "Difference Payment for RTX 5070",
+                "Travel Kit Adapter FormD T1 RTX 5070FE - Regular Airflow",
                 "RTX 5090 empty box", "RTX 5090 box only", "RTX 4080 shell only", "RTX 4070 without VRAM");
         for (String t : rejected) {
             assertThat(real.accept(gpu(t), "rtx 5070 ti")).as(t).isFalse();
@@ -243,6 +245,10 @@ class QueryAndFilterTest {
         assertThat(real.accept(gpu(ok), "rtx 5070 ti")).isTrue();
         assertThat(real.notMainProduct(ok)).isFalse();
         assertThat(real.notMainProduct("MSI GeForce RTX 5070 Ti 16G Ventus 3X OC")).isFalse();
+        // 지지대(브래킷) 포함 정상 매물은 남음
+        String withBracket = "ASUS TUF Gaming GeForce RTX 5070 Ti 16GB OC with GPU Support Bracket";
+        assertThat(real.accept(gpu(withBracket), "rtx 5070 ti")).isTrue();
+        assertThat(real.notMainProduct(withBracket)).isFalse();
     }
 
     private static MallOffer gpu(String title) {
