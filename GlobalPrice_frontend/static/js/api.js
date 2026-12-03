@@ -200,7 +200,13 @@ GP.api = (function () {
           brands: params.brands, models: params.models, storages: params.storages, colors: params.colors,
           page: page, size: size
         };
+        // 상세검색: f.<key>=값1|값2 (같은 항목은 OR, 다른 항목은 AND)
+        Object.keys(params.spec || {}).forEach(function (k) {
+          if (params.spec[k] && params.spec[k].length) query['f.' + k] = params.spec[k].join('|');
+        });
         return request('/api/products' + qs(query)).then(function (r) {
+          r.facetGroups = r.facetGroups || [];
+          r.relatedKeywords = r.relatedKeywords || [];
           r.items = r.items || [];
           r.items.forEach(normalizeProduct);
           r.sources = r.sources || [];

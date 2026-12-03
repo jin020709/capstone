@@ -10,6 +10,9 @@
   var PART_KEYS = ['maker', 'code', 'kind', 'socket', 'cores', 'threads', 'chipMaker', 'series', 'chip', 'memory'];
   var parts = {}; PART_KEYS.forEach(function (k) { parts[k] = []; });
   var lastItems = [], lastResp = null;
+  // 서버 상세검색 (facetGroups): 있으면 이걸 쓰고, 없으면(목업 · 서버 미지원) 위 화면 분류로 대체
+  state.spec = {};
+  var serverFacets = [];
   var SORTS = cfg.USE_MOCK ? ['total', 'popular', 'rating', 'discount'] : ['total', 'discount']; // 인기 · 평점순은 1차 미지원
 
   function num(v) { var n = Number(v); return v !== null && v !== '' && isFinite(n) && n >= 0 ? Math.floor(n) : null; }
@@ -25,6 +28,8 @@
     state.maxPrice = num(sp.get('maxPrice'));
     state.page = Math.max(0, (parseInt(sp.get('page'), 10) || 1) - 1); // 주소는 1부터, 서버는 0부터
     PART_KEYS.forEach(function (k) { parts[k] = sp.get('p_' + k) ? sp.get('p_' + k).split('|') : []; });
+    state.spec = {};
+    sp.forEach(function (v, k) { if (k.indexOf('f.') === 0 && k.length > 2 && v) state.spec[k.slice(2)] = v.split('|'); });
   }
   function writeURL() {
     var sp = new URLSearchParams();
@@ -37,6 +42,7 @@
     if (state.maxPrice != null) sp.set('maxPrice', state.maxPrice);
     if (state.page > 0) sp.set('page', state.page + 1);
     PART_KEYS.forEach(function (k) { if (parts[k].length) sp.set('p_' + k, parts[k].join('|')); });
+    Object.keys(state.spec).forEach(function (k) { if (state.spec[k].length) sp.set('f.' + k, state.spec[k].join('|')); });
     history.replaceState(null, '', 'search.html' + (sp.toString() ? '?' + sp : ''));
   }
 
@@ -175,8 +181,11 @@
       renderSources(r);
       renderFacets(r.facets);
       lastItems = r.items; lastResp = r;
+      serverFacets = r.facetGroups || [];
+      renderRelated(r.relatedKeywords || []);
       if (!r.items.length) {
-        U.$('#partBox').classList.add('hidden');
+        // 상세검색으로 다 걸러졌으면 칸은 남겨서 선택을 풀 수 있게
+        if (serverFacets.length) renderServerParts(); else U.$('#partBox').classList.add('hidden');
         var sug = (r.suggestions || []).filter(function (s) { return s && s !== state.q; });
         list.innerHTML = '<div class="state" role="status"><b class="state-title">' + (codes.length ? '모델코드 ' + U.esc(codes.join(', ')) + '와 일치하는 상품이 없어요' : '조건에 맞는 상품이 없어요') + '</b><p>' + (codes.length ? '모델코드를 다시 확인하거나 제품 이름으로 검색해 보세요.' : '검색어나 필터를 바꿔 보세요.') + '</p>' +
           (sug.length ? '<div class="state-actions">' + sug.map(function (s) { return '<a class="chip" href="search.html?q=' + encodeURIComponent(s) + '">' + U.esc(s) + '</a>'; }).join('') + '</div>' : '') + '</div>';
@@ -236,11 +245,49 @@
       (any ? '<div class="dn-picked"><span class="dn-picked-label">선택한 조건</span>' + picked.join('') + '<button type="button" class="dn-reset" id="partClear">초기화</button></div>' : '');
     box.classList.remove('hidden');
   }
+  // 서버 상세검색: 개수 · 거르기 모두 서버가 검색 결과 전체 기준으로 해 줌 → 고르면 다시 검색
+  function renderServerParts() {
+    var box = U.$('#partBox');
+    var any = Object.keys(state.spec).some(function (k) { return state.spec[k].length; });
+    var labels = {};
+    var rows = serverFacets.map(function (g) {
+      labels[g.key] = g.label;
+      var picked = state.spec[g.key] || [];
+      var opts = (g.options || []).slice();
+      picked.forEach(function (v) { if (!opts.some(function (o) { return o.value === v; })) opts.push({ value: v, count: 0 }); });
+      if (!opts.length) return '';
+      var LIMIT = 8, open = partOpen[g.key], more = opts.length > LIMIT;
+      return '<div class="dn-row"><div class="dn-name">' + U.esc(g.label) + '</div><div class="dn-opts">' + opts.map(function (o, i) {
+        var on = picked.indexOf(o.value) > -1;
+        return '<label class="dn-opt' + (more && !open && i >= LIMIT && !on ? ' hidden' : '') + '"><input type="checkbox" data-spec="' + U.esc(g.key) + '" value="' + U.esc(o.value) + '"' + (on ? ' checked' : '') + '>' +
+          '<span>' + U.esc(o.value) + '</span><em>' + o.count + '</em></label>';
+      }).join('') + '</div>' + (more ? '<button type="button" class="dn-more" data-more="' + U.esc(g.key) + '">' + (open ? '접기 ▲' : '더보기 ▼') + '</button>' : '') + '</div>';
+    }).join('');
+    var picked = [];
+    Object.keys(state.spec).forEach(function (k) {
+      (state.spec[k] || []).forEach(function (v) { picked.push('<button type="button" class="dn-chip" data-unspec="' + U.esc(k) + '" data-val="' + U.esc(v) + '">' + U.esc(v) + ' ✕</button>'); });
+    });
+    box.innerHTML = '<div class="dn-title"><b>상세검색</b><span>검색 결과 전체 기준</span></div>' + rows +
+      (any ? '<div class="dn-picked"><span class="dn-picked-label">선택한 조건</span>' + picked.join('') + '<button type="button" class="dn-reset" id="specClear">초기화</button></div>' : '');
+    box.classList.toggle('hidden', !rows && !any);
+  }
+  function renderRelated(list) {
+    var row = U.$('#relatedRow');
+    if (!row) return;
+    var kw = list.filter(function (k) { return k && k !== state.q; });
+    row.innerHTML = kw.length ? '<b>연관 검색어</b>' + kw.map(function (k) { return '<a href="search.html?q=' + encodeURIComponent(k) + '">' + U.esc(k) + '</a>'; }).join('') : '';
+    row.classList.toggle('hidden', !kw.length);
+  }
+
   function paintResults() {
     var list = U.$('#resultList'), r = lastResp;
-    lastItems.forEach(function (it) { if (it._part === undefined) it._part = GP.parts.classify(it.name); });
-    var kind = partKind(lastItems);
-    renderParts(lastItems, kind);
+    var kind = null;
+    if (serverFacets.length) renderServerParts();
+    else {
+      lastItems.forEach(function (it) { if (it._part === undefined) it._part = GP.parts.classify(it.name); });
+      kind = partKind(lastItems);
+      renderParts(lastItems, kind);
+    }
     var shown = kind ? lastItems.filter(function (it) { return partMatch(it, kind); }) : lastItems;
     if (!shown.length) {
       list.innerHTML = '<div class="state" role="status"><b class="state-title">이 페이지에는 고른 분류에 맞는 상품이 없어요</b><p>분류를 줄이거나 다음 페이지를 확인해 보세요.</p></div>';
@@ -321,16 +368,30 @@
       refresh();
     });
     U.$('#partBox').addEventListener('change', function (e) {
-      var t = e.target, k = t.getAttribute('data-part');
+      var t = e.target, sk = t.getAttribute('data-spec');
+      if (sk) { // 서버 상세검색
+        var cur = (state.spec[sk] || []).filter(function (x) { return x !== t.value; });
+        if (t.checked) cur.push(t.value);
+        if (cur.length) state.spec[sk] = cur; else delete state.spec[sk];
+        refresh(); return;
+      }
+      var k = t.getAttribute('data-part');
       if (!k) return;
       parts[k] = parts[k].filter(function (x) { return x !== t.value; });
       if (t.checked) parts[k].push(t.value);
       writeURL(); paintResults();
     });
     U.$('#partBox').addEventListener('click', function (e) {
+      if (e.target.id === 'specClear') { state.spec = {}; refresh(); return; }
+      var us = e.target.closest('[data-unspec]');
+      if (us) {
+        var key = us.dataset.unspec, left = (state.spec[key] || []).filter(function (x) { return x !== us.dataset.val; });
+        if (left.length) state.spec[key] = left; else delete state.spec[key];
+        refresh(); return;
+      }
       if (e.target.id === 'partClear') { PART_KEYS.forEach(function (k) { parts[k] = []; }); writeURL(); paintResults(); return; }
       var m = e.target.closest('[data-more]');
-      if (m) { partOpen[m.dataset.more] = !partOpen[m.dataset.more]; paintResults(); return; }
+      if (m) { partOpen[m.dataset.more] = !partOpen[m.dataset.more]; if (serverFacets.length) renderServerParts(); else paintResults(); return; }
       var u = e.target.closest('[data-unpick]');
       if (u) { var k = u.dataset.unpick; parts[k] = parts[k].filter(function (x) { return x !== u.dataset.val; }); writeURL(); paintResults(); }
     });
