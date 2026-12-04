@@ -151,5 +151,41 @@
     gpu: [['maker', '제조사'], ['chipMaker', '칩셋 제조사'], ['series', '제품 시리즈', 'series'], ['chip', '칩셋', 'chip'], ['memory', '메모리 용량', 'memory']]
   };
 
-  GP.parts = { classify: classify, ROWS: ROWS };
+  // 같은 시리즈 다른 모델 (다나와처럼 옆 모델로 바로 넘어가기). 검색 결과가 한 모델뿐이어도 보여줌
+  var FAMILIES = [
+    { id: 'ryzen9000', label: '라이젠 9000 시리즈', test: function (t) { return /그래니트 릿지/.test(t.code || ''); },
+      models: [['라이젠 5 9600X', '9600X'], ['라이젠 7 9700X', '9700X'], ['라이젠 7 9800X3D', '9800X3D'], ['라이젠 9 9900X', '9900X'], ['라이젠 9 9950X', '9950X'], ['라이젠 9 9950X3D', '9950X3D']] },
+    { id: 'ryzen7000', label: '라이젠 7000 시리즈', test: function (t) { return /라파엘/.test(t.code || '') && /라이젠/.test(t.kind || ''); },
+      models: [['라이젠 5 7500F', '7500F'], ['라이젠 5 7600X', '7600X'], ['라이젠 7 7700X', '7700X'], ['라이젠 7 7800X3D', '7800X3D'], ['라이젠 9 7900X', '7900X'], ['라이젠 9 7950X3D', '7950X3D']] },
+    { id: 'ryzen5000', label: '라이젠 5000 시리즈', test: function (t) { return /버미어|세잔/.test(t.code || ''); },
+      models: [['라이젠 5 5600', '5600'], ['라이젠 5 5600X', '5600X'], ['라이젠 7 5700X3D', '5700X3D'], ['라이젠 7 5800X3D', '5800X3D'], ['라이젠 9 5900X', '5900X'], ['라이젠 9 5950X', '5950X']] },
+    { id: 'epyc4005', label: 'EPYC 4005 (AM5 서버용)', test: function (t) { return /EPYC/.test(t.kind || ''); },
+      models: [['EPYC 4245P', '4245P'], ['EPYC 4345P', '4345P'], ['EPYC 4465P', '4465P'], ['EPYC 4565P', '4565P'], ['EPYC 4585PX', '4585PX']] },
+    { id: 'ultra2', label: '코어 울트라 시리즈2', test: function (t) { return /애로우레이크/.test(t.code || ''); },
+      models: [['코어 울트라 5 225F', '225F'], ['코어 울트라 5 245K', '245K'], ['코어 울트라 7 265K', '265K'], ['코어 울트라 9 285K', '285K']] },
+    { id: 'intel14', label: '코어 12~14세대', test: function (t) { return /랩터레이크|엘더레이크/.test(t.code || ''); },
+      models: [['i5-12400F', '12400F'], ['i5-14400F', '14400F'], ['i5-14600K', '14600K'], ['i7-14700K', '14700K'], ['i9-14900K', '14900K']] },
+    { id: 'rtx50', label: '지포스 RTX 50', test: function (t) { return t.series === '지포스 RTX 50'; },
+      models: [['RTX 5060', 'RTX 5060'], ['RTX 5060 Ti', 'RTX 5060 Ti'], ['RTX 5070', 'RTX 5070'], ['RTX 5070 Ti', 'RTX 5070 Ti'], ['RTX 5080', 'RTX 5080'], ['RTX 5090', 'RTX 5090']] },
+    { id: 'rtx40', label: '지포스 RTX 40', test: function (t) { return t.series === '지포스 RTX 40'; },
+      models: [['RTX 4060', 'RTX 4060'], ['RTX 4060 Ti', 'RTX 4060 Ti'], ['RTX 4070', 'RTX 4070'], ['RTX 4070 SUPER', 'RTX 4070 SUPER'], ['RTX 4080 SUPER', 'RTX 4080 SUPER'], ['RTX 4090', 'RTX 4090']] },
+    { id: 'rx9000', label: '라데온 RX 9000', test: function (t) { return /RX 9000/.test(t.series || ''); },
+      models: [['RX 9060 XT', 'RX 9060 XT'], ['RX 9070', 'RX 9070'], ['RX 9070 XT', 'RX 9070 XT']] },
+    { id: 'rx7000', label: '라데온 RX 7000', test: function (t) { return /RX 7000/.test(t.series || ''); },
+      models: [['RX 7600', 'RX 7600'], ['RX 7700 XT', 'RX 7700 XT'], ['RX 7800 XT', 'RX 7800 XT'], ['RX 7900 GRE', 'RX 7900 GRE'], ['RX 7900 XTX', 'RX 7900 XTX']] }
+  ];
+  // 결과에서 가장 많이 나온 시리즈 하나를 골라 그 시리즈 모델 목록을 돌려줌
+  function related(items) {
+    var cnt = {};
+    (items || []).forEach(function (it) {
+      var p = it._part !== undefined ? it._part : classify(it.name);
+      if (!p) return;
+      for (var i = 0; i < FAMILIES.length; i++) if (FAMILIES[i].test(p.tags)) { cnt[i] = (cnt[i] || 0) + 1; break; }
+    });
+    var best = -1, n = 0;
+    Object.keys(cnt).forEach(function (k) { if (cnt[k] > n) { n = cnt[k]; best = Number(k); } });
+    return best < 0 ? null : FAMILIES[best];
+  }
+
+  GP.parts = { classify: classify, ROWS: ROWS, related: related };
 })();

@@ -568,3 +568,9 @@ a.offer-line:hover, a.offer-line:focus-visible { border-color: var(--primary); b
 .related-row a { color: var(--text-sub); text-decoration: none; }
 .related-row a:hover { color: var(--primary); text-decoration: underline; }
 .related-row a + a::before { content: '·'; color: var(--border); margin-right: 14px; }
+
+/* 같은 시리즈 다른 모델 (검색 링크) */
+.dn-fam { flex: 0 0 100%; font-size: 12px; color: var(--text-sub); margin-bottom: 2px; }
+.dn-model { display: inline-block; margin: 2px 6px 2px 0; padding: 3px 10px; border: 1px solid var(--border); border-radius: 14px; font-size: 13px; color: var(--text); text-decoration: none; }
+.dn-model:hover { border-color: var(--primary); color: var(--primary); }
+.dn-model.on { border-color: var(--primary); background: var(--primary-soft); color: var(--primary-ink); font-weight: 700; }
