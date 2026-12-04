@@ -61,12 +61,17 @@
           (e.tag ? '<span class="chip" style="align-self:flex-start;font-size:12px">' + U.esc(e.tag) + '</span>' : '') + '</a>' +
           U.eventAlerts.buttonsHTML(e) + '</div>';
       }).join('') : U.stateHTML('empty', '이번 달에 등록된 행사가 아직 없어요.');
-      // 인기 상품 순위 칸은 팀 회의(12/3)에서 메인에서 빼기로 함 (검색 노출 기준이라 부속품 · 굿즈가 섞임)
+      // 많이 찾는 상품: 서버가 부속품은 빼 주지만 티셔츠 · 머그컵 · 열쇠고리 같은 굿즈가 남아서 화면에서 한 번 더 거름
+      var popular = (d.popular || []).filter(function (p) { return p && p.bestTotal != null && !NOT_GOODS.test(p.name || ''); }).slice(0, 8);
+      U.$('#popularSection').classList.toggle('hidden', !popular.length);
+      U.$('#popularList').innerHTML = popular.map(productCard).join('');
     }).catch(function (e) {
       U.$('#eventList').innerHTML = U.errorHTML(e, 'homeRetry');
       var r = U.$('#homeRetry'); if (r) r.addEventListener('click', loadHome);
     });
   }
+
+  var NOT_GOODS = /t-?shirt|티셔츠|\bmug\b|tasse|머그|magnet|자석|keychain|key\s*chain|porte-cl|열쇠고리|sticker|스티커|poster|포스터|patent\s*print|wall\s*art|ornament|jewel|earring|necklace|cufflink|\bgift\b|baffle|anti-?sag|support\s*bracket|holder|nvlink|sli\s*bridge|riser|cable|케이블/i;
 
   // 행사 카드 검색어: 행사 이름 · 혜택에 카테고리 이름이 들어 있으면 그 카테고리로 (예: '연말 PC부품 쿠폰' → PC부품)
   function eventQuery(e, cats, fallback) {
