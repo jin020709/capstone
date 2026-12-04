@@ -13,6 +13,7 @@
   // 서버 상세검색 (facetGroups): 있으면 이걸 쓰고, 없으면(목업 · 서버 미지원) 위 화면 분류로 대체
   state.spec = {};
   var serverFacets = [];
+  var lastServer = { q: null, groups: [] };
   var SORTS = cfg.USE_MOCK ? ['total', 'popular', 'rating', 'discount'] : ['total', 'discount']; // 인기 · 평점순은 1차 미지원
 
   function num(v) { var n = Number(v); return v !== null && v !== '' && isFinite(n) && n >= 0 ? Math.floor(n) : null; }
@@ -182,6 +183,12 @@
       renderFacets(r.facets);
       lastItems = r.items; lastResp = r;
       serverFacets = r.facetGroups || [];
+      // 판매처 · 국가 필터로 서버 분류가 비어도, 상세검색 태그를 골라둔 상태면 같은 검색어의 직전 칸을 유지 (선택 풀 수 있게)
+      var specOn = Object.keys(state.spec).some(function (k) { return state.spec[k].length; });
+      if (serverFacets.length) lastServer = { q: state.q, groups: serverFacets };
+      else if (specOn && lastServer.q === state.q) serverFacets = lastServer.groups.map(function (g) {
+        return { key: g.key, label: g.label, options: (g.options || []).map(function (o) { return { value: o.value, count: 0 }; }) };
+      });
       renderRelated(r.relatedKeywords || []);
       if (!r.items.length) {
         // 상세검색으로 다 걸러졌으면 칸은 남겨서 선택을 풀 수 있게
