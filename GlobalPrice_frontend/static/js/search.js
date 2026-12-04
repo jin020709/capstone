@@ -14,6 +14,7 @@
   state.spec = {};
   var serverFacets = [];
   var lastServer = { q: null, groups: [] };
+  var SPEC_LABEL = { maker: '제조사', code: '코드 네임', series: 'CPU 시리즈', kind: 'CPU 종류', socket: '소켓 구분', cores: '코어 수', threads: '스레드 수', chipMaker: '칩셋 제조사', chip: '칩셋', memory: '메모리 용량' };
   var SORTS = cfg.USE_MOCK ? ['total', 'popular', 'rating', 'discount'] : ['total', 'discount']; // 인기 · 평점순은 1차 미지원
 
   function num(v) { var n = Number(v); return v !== null && v !== '' && isFinite(n) && n >= 0 ? Math.floor(n) : null; }
@@ -188,6 +189,10 @@
       if (serverFacets.length) lastServer = { q: state.q, groups: serverFacets };
       else if (specOn && lastServer.q === state.q) serverFacets = lastServer.groups.map(function (g) {
         return { key: g.key, label: g.label, options: (g.options || []).map(function (o) { return { value: o.value, count: 0 }; }) };
+      });
+      // 새로고침 · 링크로 바로 들어와 직전 칸이 없으면 고른 태그만이라도 보여줌
+      if (!serverFacets.length && specOn) serverFacets = Object.keys(state.spec).filter(function (k) { return state.spec[k].length; }).map(function (k) {
+        return { key: k, label: SPEC_LABEL[k] || k, options: [] };
       });
       renderRelated(r.relatedKeywords || []);
       if (!r.items.length) {
