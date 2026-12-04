@@ -9,7 +9,7 @@
   // 액세서리 · 완제품 · 중고는 분류하지 않음 (쿨러 · 노트북 · 본체 등)
   var NOT_PART = /t-?shirt|티셔츠|magnet|keychain|key\s*chain|porte-cl|sticker|poster|\bmug\b|ornament|jewel|earring|necklace|cufflink|gift|mainboard|motherboard|메인보드|cooler|쿨러|\bfan\b|thermal|paste|bracket|holder|backplate|riser|cable|\bused\b|중고|refurb/i;
   // 노트북 · 본체 완제품은 빼되, '노트북용 CPU(프로세서)' 단품은 분류함
-  var SYSTEM = /laptop|notebook|노트북|desktop\s*pc|gaming\s*pc|완제품|본체|mini\s*pc/i;
+  var SYSTEM = /laptop|notebook|노트북|desktop\s*pc|gaming\s*pc|gaming\s*computer|prebuilt|완제품|본체|mini\s*pc/i;
   var CHIP_ONLY = /processor|\bcpu\b|프로세서/i;
 
   // 코어 · 스레드 (다나와 표기: P8+E12코어 → 20코어). 표에 없는 모델은 해당 줄에서 빠짐

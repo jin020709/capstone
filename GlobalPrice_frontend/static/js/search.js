@@ -203,11 +203,23 @@
 
   // ---- CPU · 그래픽카드 분류 ----
   // 결과 중 CPU 나 그래픽카드가 2개 이상이고 절반 이상이면 그 종류의 태그 줄을 보여 줌
+  // 한 번 CPU/그래픽카드로 판단한 검색어는 판매처 · 국가 · 행사 필터로 결과가 바뀌어도 종류를 유지
+  // (전에는 필터 후 부속품이 섞여 절반을 못 넘으면 상세검색 칸과 고른 태그가 사라졌음)
+  var stickyKind = { q: null, kind: null };
+  try { stickyKind = JSON.parse(sessionStorage.getItem('gp_partKind')) || stickyKind; } catch (e) {} // 새로고침 · 뒤로가기에도 유지
+  var CPU_KEYS = ['code', 'kind', 'socket', 'cores', 'threads'], GPU_KEYS = ['chipMaker', 'chip', 'memory'];
   function partKind(items) {
     var c = { cpu: 0, gpu: 0 };
     items.forEach(function (it) { var p = it._part; if (p) c[p.kind]++; });
     var k = c.gpu >= c.cpu ? 'gpu' : 'cpu';
-    return c[k] >= 2 && c[k] * 2 >= items.length ? k : null;
+    // 고른 태그가 있으면 그 태그 종류를 우선
+    if (CPU_KEYS.some(function (x) { return parts[x].length; })) k = 'cpu';
+    else if (GPU_KEYS.some(function (x) { return parts[x].length; })) k = 'gpu';
+    var any = PART_KEYS.some(function (x) { return parts[x].length; });
+    var sticky = stickyKind.q === state.q && stickyKind.kind === k;
+    var ok = any || sticky ? c[k] >= 1 || any : (c[k] >= 2 && c[k] * 2 >= items.length);
+    if (ok) { stickyKind = { q: state.q, kind: k }; try { sessionStorage.setItem('gp_partKind', JSON.stringify(stickyKind)); } catch (e) {} }
+    return ok ? k : null;
   }
   function partMatch(it, kind, skip) {
     var p = it._part;
@@ -292,6 +304,11 @@
     row.classList.toggle('hidden', !kw.length);
   }
 
+  function hidePhoneFacets(isPart) {
+    var picked = FACETS.some(function (d) { return state[d[0]].length; });
+    if (isPart && !picked) U.$('#facetBox').classList.add('hidden');
+  }
+
   function paintResults() {
     var list = U.$('#resultList'), r = lastResp;
     var kind = null;
@@ -301,6 +318,7 @@
       kind = partKind(lastItems);
       renderParts(lastItems, kind);
     }
+    hidePhoneFacets(!!(kind || serverFacets.length));
     var shown = kind ? lastItems.filter(function (it) { return partMatch(it, kind); }) : lastItems;
     if (!shown.length) {
       list.innerHTML = '<div class="state" role="status"><b class="state-title">이 페이지에는 고른 분류에 맞는 상품이 없어요</b><p>분류를 줄이거나 다음 페이지를 확인해 보세요.</p></div>';
