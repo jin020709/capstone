@@ -13,6 +13,8 @@
   // 서버 상세검색 (facetGroups): 있으면 이걸 쓰고, 없으면(목업 · 서버 미지원) 위 화면 분류로 대체
   state.spec = {};
   var serverFacets = [];
+  var lastServer = { q: null, groups: [] };
+  var SPEC_LABEL = { maker: '제조사', code: '코드 네임', series: 'CPU 시리즈', kind: 'CPU 종류', socket: '소켓 구분', cores: '코어 수', threads: '스레드 수', chipMaker: '칩셋 제조사', chip: '칩셋', memory: '메모리 용량' };
   var SORTS = cfg.USE_MOCK ? ['total', 'popular', 'rating', 'discount'] : ['total', 'discount']; // 인기 · 평점순은 1차 미지원
 
   function num(v) { var n = Number(v); return v !== null && v !== '' && isFinite(n) && n >= 0 ? Math.floor(n) : null; }
@@ -182,6 +184,16 @@
       renderFacets(r.facets);
       lastItems = r.items; lastResp = r;
       serverFacets = r.facetGroups || [];
+      // 판매처 · 국가 필터로 서버 분류가 비어도, 상세검색 태그를 골라둔 상태면 같은 검색어의 직전 칸을 유지 (선택 풀 수 있게)
+      var specOn = Object.keys(state.spec).some(function (k) { return state.spec[k].length; });
+      if (serverFacets.length) lastServer = { q: state.q, groups: serverFacets };
+      else if (specOn && lastServer.q === state.q) serverFacets = lastServer.groups.map(function (g) {
+        return { key: g.key, label: g.label, options: (g.options || []).map(function (o) { return { value: o.value, count: 0 }; }) };
+      });
+      // 새로고침 · 링크로 바로 들어와 직전 칸이 없으면 고른 태그만이라도 보여줌
+      if (!serverFacets.length && specOn) serverFacets = Object.keys(state.spec).filter(function (k) { return state.spec[k].length; }).map(function (k) {
+        return { key: k, label: SPEC_LABEL[k] || k, options: [] };
+      });
       renderRelated(r.relatedKeywords || []);
       if (!r.items.length) {
         // 상세검색으로 다 걸러졌으면 칸은 남겨서 선택을 풀 수 있게
@@ -203,17 +215,41 @@
 
   // ---- CPU · 그래픽카드 분류 ----
   // 결과 중 CPU 나 그래픽카드가 2개 이상이고 절반 이상이면 그 종류의 태그 줄을 보여 줌
+  // 한 번 CPU/그래픽카드로 판단한 검색어는 판매처 · 국가 · 행사 필터로 결과가 바뀌어도 종류를 유지
+  // (전에는 필터 후 부속품이 섞여 절반을 못 넘으면 상세검색 칸과 고른 태그가 사라졌음)
+  var stickyKind = { q: null, kind: null };
+  try { stickyKind = JSON.parse(sessionStorage.getItem('gp_partKind')) || stickyKind; } catch (e) {} // 새로고침 · 뒤로가기에도 유지
+  var CPU_KEYS = ['code', 'kind', 'socket', 'cores', 'threads'], GPU_KEYS = ['chipMaker', 'chip', 'memory'];
   function partKind(items) {
     var c = { cpu: 0, gpu: 0 };
     items.forEach(function (it) { var p = it._part; if (p) c[p.kind]++; });
     var k = c.gpu >= c.cpu ? 'gpu' : 'cpu';
-    return c[k] >= 2 && c[k] * 2 >= items.length ? k : null;
+    // 고른 태그가 있으면 그 태그 종류를 우선
+    if (CPU_KEYS.some(function (x) { return parts[x].length; })) k = 'cpu';
+    else if (GPU_KEYS.some(function (x) { return parts[x].length; })) k = 'gpu';
+    var any = PART_KEYS.some(function (x) { return parts[x].length; });
+    var sticky = stickyKind.q === state.q && stickyKind.kind === k;
+    var ok = any || sticky ? c[k] >= 1 || any : (c[k] >= 2 && c[k] * 2 >= items.length);
+    if (ok) { stickyKind = { q: state.q, kind: k }; try { sessionStorage.setItem('gp_partKind', JSON.stringify(stickyKind)); } catch (e) {} }
+    return ok ? k : null;
   }
   function partMatch(it, kind, skip) {
     var p = it._part;
     if (!p || p.kind !== kind) return !PART_KEYS.some(function (k) { return parts[k].length; }); // 조건 고르면 분류 안 되는 상품은 숨김
     return PART_KEYS.every(function (k) { return k === skip || !parts[k].length || parts[k].indexOf(p.tags[k]) > -1; });
   }
+  // 같은 시리즈 다른 모델 줄: 누르면 그 모델로 새로 검색 (다나와처럼 옆 모델로 바로 이동)
+  function relatedModelsRow() {
+    var fam = GP.parts.related(lastItems);
+    if (!fam) return '';
+    var q = state.q.toLowerCase().replace(/\s+/g, '');
+    return '<div class="dn-row"><div class="dn-name">같은 시리즈</div><div class="dn-opts">' +
+      '<span class="dn-fam">' + U.esc(fam.label) + '</span>' + fam.models.map(function (m) {
+        var on = q.indexOf(m[1].toLowerCase().replace(/\s+/g, '')) > -1;
+        return '<a class="dn-model' + (on ? ' on' : '') + '" href="search.html?q=' + encodeURIComponent(m[0]) + '"' + (on ? ' aria-current="true"' : '') + '>' + U.esc(m[0]) + '</a>';
+      }).join('') + '</div></div>';
+  }
+
   // 다나와 상세검색처럼: 왼쪽 회색 이름 칸 + 체크박스 옵션, 옵션이 많으면 "더보기"
   var partOpen = {};
   function renderParts(items, kind) {
@@ -241,7 +277,7 @@
     }).join('');
     var picked = [];
     PART_KEYS.forEach(function (k) { parts[k].forEach(function (v) { picked.push('<button type="button" class="dn-chip" data-unpick="' + k + '" data-val="' + U.esc(v) + '">' + U.esc(v) + ' ✕</button>'); }); });
-    box.innerHTML = '<div class="dn-title"><b>상세검색</b><span>' + (kind === 'cpu' ? 'CPU' : '그래픽카드') + ' · 상품명 기준 자동 분류, 이 페이지 결과 안에서 골라 보여줘요</span></div>' + rows +
+    box.innerHTML = '<div class="dn-title"><b>상세검색</b><span>' + (kind === 'cpu' ? 'CPU' : '그래픽카드') + ' · 상품명 기준 자동 분류, 이 페이지 결과 안에서 골라 보여줘요</span></div>' + rows + relatedModelsRow() +
       (any ? '<div class="dn-picked"><span class="dn-picked-label">선택한 조건</span>' + picked.join('') + '<button type="button" class="dn-reset" id="partClear">초기화</button></div>' : '');
     box.classList.remove('hidden');
   }
@@ -267,6 +303,7 @@
     Object.keys(state.spec).forEach(function (k) {
       (state.spec[k] || []).forEach(function (v) { picked.push('<button type="button" class="dn-chip" data-unspec="' + U.esc(k) + '" data-val="' + U.esc(v) + '">' + U.esc(v) + ' ✕</button>'); });
     });
+    var fam = relatedModelsRow(); rows += fam;
     box.innerHTML = '<div class="dn-title"><b>상세검색</b><span>검색 결과 전체 기준</span></div>' + rows +
       (any ? '<div class="dn-picked"><span class="dn-picked-label">선택한 조건</span>' + picked.join('') + '<button type="button" class="dn-reset" id="specClear">초기화</button></div>' : '');
     box.classList.toggle('hidden', !rows && !any);
@@ -279,6 +316,11 @@
     row.classList.toggle('hidden', !kw.length);
   }
 
+  function hidePhoneFacets(isPart) {
+    var picked = FACETS.some(function (d) { return state[d[0]].length; });
+    if (isPart && !picked) U.$('#facetBox').classList.add('hidden');
+  }
+
   function paintResults() {
     var list = U.$('#resultList'), r = lastResp;
     var kind = null;
@@ -288,6 +330,7 @@
       kind = partKind(lastItems);
       renderParts(lastItems, kind);
     }
+    hidePhoneFacets(!!(kind || serverFacets.length));
     var shown = kind ? lastItems.filter(function (it) { return partMatch(it, kind); }) : lastItems;
     if (!shown.length) {
       list.innerHTML = '<div class="state" role="status"><b class="state-title">이 페이지에는 고른 분류에 맞는 상품이 없어요</b><p>분류를 줄이거나 다음 페이지를 확인해 보세요.</p></div>';
